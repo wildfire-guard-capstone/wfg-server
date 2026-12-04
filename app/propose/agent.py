@@ -1,7 +1,7 @@
 """에이전트 작성기: 규칙 엔진 결과 → 근거 검색(RAG) → EXAONE 제안 → 검사 → 조립(agent/generate.py).
 
 LLM(vLLM) · 근거 서버는 GPU 서버에 있다. API 서버에서는 터널 주소(설정 LLM_URL · EVIDENCE_URL)로
-부른다(deploy/README.md 「GPU 서버 연결」). 의성 시연(demo/uiseong/step3_agent.py)과 같은 흐름이고,
+부른다. 의성 시연(demo/uiseong/step3_agent.py)과 같은 흐름이고,
 다른 점은 지명 목록을 지도 파일이 아니라 DB에서 받는다는 것뿐이다.
 
 직전 제안서(prev)를 받으면 LLM에 보낼 입력이 그대로인 항목은 그 제안을 그대로 쓴다(state = reused).

@@ -85,7 +85,7 @@ PYTHONPATH=. ~/miniforge3/envs/wfg-elm/bin/python -X utf8 -m demo.uiseong.verify
 의성 4회차(`tune10`의 P5): R 3.11 · 3.11 · 3.08 · 3.09(11/1 덱 격자), A′ 덱 격자로는 3.07 · 3.07 · 3.05 · 3.06(연료층 깊이만 바뀜).
 변수 정의 · 자료 · 설계 결정은 [`risk/README.md`](../../risk/README.md).
 API(EC2)용 시군구 격자: `python -m demo.uiseong.build_risk_grid --input <input> --deck <A′ 덱> --tables <11/1 덱> --out <폴더>/uiseong`
-(의성군 경계 + 2 km, 1945 × 1379칸, 57 MB) → EC2 `data/risk/uiseong/`([`deploy/README.md`](../../deploy/README.md)).
+(의성군 경계 + 2 km, 1945 × 1379칸, 57 MB) → EC2 `data/risk/uiseong/`.
 뷰어(로컬): `uv run python -m demo.uiseong.build_viewer --runs <결과 폴더> --data <demo-uiseong/input> --out viewer.html`.
 
 ## LLM 대응 생성(agent/, 11/8 재설계)

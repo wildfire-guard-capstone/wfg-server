@@ -188,7 +188,7 @@ def predictor_from_settings(mode: str | None = None) -> Predictor:
 
 
 def writer_from_settings() -> ProposalWriter:
-    """설정(PROPOSAL_WRITER)으로 제안 작성기를 고른다 — 가짜 ↔ 에이전트를 갈아 끼우는 자리.
+    """설정(PROPOSAL_WRITER)으로 제안 작성기를 고른다 — 제안 작성기를 갈아 끼우는 자리.
     agent는 GPU 서버의 vLLM(LLM_URL) · 근거 서버(EVIDENCE_URL)를 부른다."""
     s = get_settings()
     if s.proposal_writer != "agent":
@@ -330,7 +330,7 @@ def run_prediction_operation(
         {
             "prediction_id": str(pid),
             "mode": mode,  # 요청한 모드, null = 서버 기본 설정
-            "predictor": predictor.name,  # 실제로 쓴 예측(synthetic · file · elmfire)
+            "predictor": predictor.name,  # 실제로 쓴 예측(file · elmfire)
         },
     )
     run_proposal_operation(

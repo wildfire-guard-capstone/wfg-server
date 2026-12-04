@@ -11,7 +11,7 @@
      풍향 · 1분 최대 풍속 = 격자의 그 칸, 평균풍속 · 기온 · 습도 · 강수 = 그 칸 가운데로 섞은 값
      0시 표시 = 관측인 관측소의 가중치 합이 절반 이상이면 「관측」, 아니면 「예보」.
      뒤 8시간은 「예보」
-계산은 spread.weather_field, 정리는 docs/ELMFIRE-기상.md.
+계산은 spread.weather_field.
 
 관측소 하나가 실패하면 그 관측소만 뺀다. 남은 관측소가 min_stations보다 적으면 WeatherUnavailable
 — 예측 요청이 503 WEATHER_UNAVAILABLE로 끝난다(다른 기상으로 대신하지 않는다).

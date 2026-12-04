@@ -2,17 +2,15 @@
 
 새 작성기는 이 폴더에 파일 하나를 만들고(base.ProposalWriter 약속을 지킴)
 아래 WRITERS에 이름을 더한다.
-지금: fake(테스트 문장) · agent(에이전트 — GPU 서버의 EXAONE · 근거 검색, 터널 주소로 부름).
+지금: agent(에이전트 — GPU 서버의 EXAONE · 근거 검색, 터널 주소로 부름).
 """
 
 from typing import Any
 
 from app.propose.agent import AgentWriter
 from app.propose.base import LlmInput, PrevItems, ProposalWriter, WrittenItem
-from app.propose.fake import FakeWriter
 
 WRITERS = {
-    "fake": FakeWriter,
     "agent": AgentWriter,
 }
 # 이 작성기는 이 설정이 꼭 있어야 한다(app.weather와 같은 방식)

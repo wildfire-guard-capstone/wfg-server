@@ -9,7 +9,7 @@ LLM은 판정 값을 옮겨 쓰다 근거의 기준값으로 바꿔 쓰곤 했�
 
 대상: S1(현재 기준 단계 · 5시간 뒤 단계 · 지휘권자) · S3(투입 자원 · 현재 단계 동원 범위 · 5시간 뒤 동원 범위) ·
 S2(주택 보호 배치 · 송전시설 보호 · 문화유산 이동 · 경비). S2 진화 우선순위는 값이 없어 LLM이 쓴다.
-규칙 엔진 facts 구조가 바뀌면 여기와 tests/unit/test_agent_situate.py를 함께 고친다.
+규칙 엔진 facts 구조가 바뀌면 여기를 함께 고친다.
 """
 
 from collections.abc import Callable

@@ -56,7 +56,7 @@ class DeckConfig:
     min_hours: float = 8.0  # always cover the P1–P8 horizon
     duration_margin: float = 1.5  # run past the observed duration so the area cut can be reached
     max_hours: float = 48.0
-    extend_to_max: bool = False  # evaluation retry when the area cut was not reached
+    extend_to_max: bool = False  # retry when the area cut was not reached
 
     def label(self) -> str:
         """Short description of the inputs, used in run folders and results/index.csv."""
@@ -95,7 +95,7 @@ class Grid:
 
 @dataclass
 class CaseFiles:
-    """Case folder written by `evaluation.datasets.aihub extract`."""
+    """Case folder of one AI Hub fire case."""
 
     case_id: str
     ignition_lonlat: tuple[float, float]

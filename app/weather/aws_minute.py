@@ -7,7 +7,7 @@
 지금 진행 중인 시간(0시)은 받은 분까지만 쓴다.
 
 응답 열은 help=1 머리말의 열 이름(WS1 · WD1 · TA · HM · RN-60m …)으로 찾는다
-(11/10 실제 키 호출로 형식 확인 — tests/unit/test_weather_field.py REAL_AWS).
+(실제 키 호출로 형식 확인).
 이름을 못 찾으면 WeatherUnavailable. 키(KMA_API_KEY)는 주소에만 넣고 오류에 남기지 않는다.
 """
 

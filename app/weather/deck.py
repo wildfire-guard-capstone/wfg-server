@@ -1,6 +1,6 @@
 """시연 기상: 덱에 든 의성 관측 기상 → ELMFIRE 기상 입력(출처 deck, PREDICTOR_WEATHER_FIELD=deck).
 
-덱(demo/uiseong/deck, 릴리스 deck-20261110)의 기상 래스터는 관측소 22곳(ASOS 4 + AWS 18)의 실제
+덱(릴리스 deck-20261110)의 기상 래스터는 관측소 22곳(ASOS 4 + AWS 18)의 실제
 관측을 600 m로 보간한 것이다 — namelist CURRENT_YEAR · HOUR_OF_YEAR 시각(2025-03-22 11:00)부터
 1시간 간격(151밴드). 화선 시각을 내린 정시부터 9밴드를 잘라 쓴다. 덱 시각 밖이면 WeatherUnavailable
 — 예측 요청이 503으로 끝난다(다른 기상으로 대신하지 않는다).

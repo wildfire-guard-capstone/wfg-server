@@ -21,7 +21,6 @@ class Settings(BaseSettings):
     db_host: str = "localhost"
     db_port: int = 5432
 
-    aihub_root: Path | None = None
     data_root: Path = Path("./data")
     # capston-data 「data/지도자원/적재」 — 바탕 데이터 적재 파일(app.db.seed.base)
     base_data_dir: Path | None = None
@@ -29,21 +28,21 @@ class Settings(BaseSettings):
     kma_api_key: str | None = None  # 기상청 API 허브(지상관측 asos)
     data_go_kr_api_key: str | None = None  # 공공데이터포털(기상청 단기예보 kma)
 
-    # 예측에 쓰는 기상 원천(app.weather): fixed · file(WEATHER_PATH) · kma · asos(WEATHER_STATION)
+    # 예측에 쓰는 기상 원천(app.weather): kma · file(WEATHER_PATH) · asos(WEATHER_STATION)
     # 아직 예측 흐름에 잇지 않음(4-2) — 지금은 예측 제공자가 만든 기상을 저장한다
-    weather: str = "fixed"
+    weather: str = "kma"
     weather_path: str | None = None
     weather_station: str = "278"  # 지상관측 지점(278 = 의성)
 
     # 개발 중 다른 출처(예: Vite http://127.0.0.1:5173)에서 부를 때만. 같은 출처 배포면 비워 둔다.
     cors_origins: list[str] = []
 
-    # 예측 API(PRED-01)가 쓰는 예측 제공자(app.predict). file이면 PREDICTOR_PATH(P1~P8 GeoJSON)
-    predictor: str = "synthetic"
+    # 예측 API(PRED-01)가 쓰는 예측 제공자(app.predict): elmfire · file(PREDICTOR_PATH, P1~P8)
+    predictor: str = "elmfire"
     predictor_path: str | None = None
     predictor_crs: int = 4326
     predictor_weather: str | None = None
-    # elmfire면 PREDICTOR_DECK(덱 폴더, demo/uiseong/deck 모양) · ELMFIRE_BIN · PREDICTOR_WORK_DIR ·
+    # elmfire면 PREDICTOR_DECK(ELMFIRE 입력 덱 폴더) · ELMFIRE_BIN · PREDICTOR_WORK_DIR ·
     # ELMFIRE_ADJ
     predictor_deck: str | None = None
     predictor_work_dir: str | None = None
@@ -58,12 +57,12 @@ class Settings(BaseSettings):
     # 시간 제한 = 앞 실행을 기다리는 시간 포함
     elmfire_worker_url: str | None = None
     elmfire_worker_timeout_s: float = 900
-    # 예측 API(PRED-01)가 쓰는 제안 작성기(app.propose): fake(테스트 문장, 기본) · agent(EXAONE +
+    # 예측 API(PRED-01)가 쓰는 제안 작성기(app.propose): agent(EXAONE +
     # 근거 검색). agent는 아래 LLM_URL · EVIDENCE_URL(GPU 서버 터널 주소)이 필요하다
-    proposal_writer: str = "fake"
+    proposal_writer: str = "agent"
     proposal_llm_timeout_s: float = 600  # 제안 한 항목 호출(어시스턴트 답보다 길다)
     # 위험도(RISK-01) 지형 7 · 연료 6 변수의 지역 격자 폴더(risk.grid: grades.tif · values.tif ·
-    # meta.json, demo/uiseong/build_risk_grid.py로 만듦). 요청마다 P5 근처 칸만 읽는다.
+    # meta.json). 요청마다 P5 근처 칸만 읽는다.
     # 비우거나 파일이 없으면 그 13개는 빼고 나머지 변수로 계산한다. EC2: /data/risk/uiseong
     risk_grid_dir: Path | None = None
 

@@ -1,4 +1,4 @@
-# API server: FastAPI + DB(models · migrations · seed) + rules engine + risk (risk/) + proposal agent (agent/) + AI assistant (assistant/).
+# API server: FastAPI + DB(models · seed) + rules engine + risk (risk/) + proposal agent (agent/) + AI assistant (assistant/).
 # ELMFIRE runs in the separate worker image (docker/worker); the API only builds the weather input.
 # Build from the repo root: docker build -f docker/api/Dockerfile -t wfg-api .
 FROM python:3.12-slim
@@ -21,8 +21,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends libexpat1 \
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 
-COPY alembic.ini ./
-COPY migrations ./migrations
 COPY app ./app
 COPY rules ./rules
 COPY agent ./agent

@@ -67,7 +67,7 @@ def request_prediction(
       - mode LIVE(실서비스): ELMFIRE 기상 입력 — 실시간 관측소(stations)
       - mode DEMO_ELMFIRE(시연 1): ELMFIRE 기상 입력 — 덱에 든 2025 실측(deck), 기온 · 습도는 asos
       - mode 없음: 서버 기본 설정 — PREDICTOR=elmfire면 PREDICTOR_WEATHER_FIELD의 출처, 아니면
-        (synthetic · file) 설정 WEATHER의 원천에서 기준점 9시간
+        (file) 설정 WEATHER의 원천에서 기준점 9시간
       관측소가 모자라거나 덱에 없는 시각이어도 503(다른 기상으로 대신하지 않는다).
     """
     incident = load_incident(db, user, incident_id)

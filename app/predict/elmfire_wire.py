@@ -1,4 +1,4 @@
-"""API ↔ ELMFIRE worker 사이에 오가는 모양(구조 B, docs/ELMFIRE-기상.md).
+"""API ↔ ELMFIRE worker 사이에 오가는 모양(구조 B).
 
 요청 = 화선 · 화선 시각 · 발화점 + ELMFIRE 기상 입력(app.weather.elmfire_input) 한 덩어리(npz).
   header(JSON 글자) + grid_ws … grid_m100(9밴드) + lead_ws … lead_m100(있으면 1밴드)

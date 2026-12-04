@@ -25,7 +25,7 @@ class PredictionRequest:
     # 제공자는 이 기상으로 계산하고 결과 weather로 돌려준다. 없으면(시험 · 개발 명령) 스스로 고정값
     weather: dict[str, Any] | None = None
     # ELMFIRE만: 예측 요청 때 출처(stations 실시간 · deck 시연)로 만든 기상 입력(격자 + 발화점 칸
-    # 9시간). ELMFIRE는 이것만 쓰고 결과 weather = 입력의 발화점 칸 9시간(docs/ELMFIRE-기상.md)
+    # 9시간). ELMFIRE는 이것만 쓰고 결과 weather = 입력의 발화점 칸 9시간
     elmfire_weather: ElmfireWeatherInput | None = None
 
 
@@ -35,7 +35,7 @@ class PredictionResult:
     # 예측에 실제로 쓴 기상 → predictions.weather
     # 모양: {"source", "issued_at", "location", "hours": [9개]}
     weather: dict[str, Any]
-    source: str  # 어떤 예측이 만들었나(synthetic · file · elmfire …)
+    source: str  # 어떤 예측이 만들었나(file · elmfire …)
     meta: dict[str, Any] = field(default_factory=dict)  # 예측마다 남길 값(파일 경로, 매개변수 …)
 
 

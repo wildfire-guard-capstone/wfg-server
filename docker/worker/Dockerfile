@@ -9,7 +9,6 @@ WORKDIR /app
 COPY pyproject.toml README.md ./
 COPY app ./app
 COPY spread ./spread
-COPY evaluation ./evaluation
 COPY config ./config
 
 # Pure-Python deps only; the numerical/geo stack comes from the ELMFIRE env.

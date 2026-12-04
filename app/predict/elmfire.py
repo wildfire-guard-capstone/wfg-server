@@ -13,14 +13,10 @@ ElmfireWeatherInput(app.weather.elmfire_input)을 PredictionRequest.elmfire_weat
   5. 결과 기상 = 입력의 발화점 칸 9시간 — 규칙 엔진 · 제안서 · 프론트가 ELMFIRE와 같은
      계산의 값을 쓴다
 
-덱 = demo/uiseong/deck 모양의 폴더(elmfire.data + inputs/*.tif, EPSG:5179). 지금은 의성 범위
+덱 = ELMFIRE 입력 폴더(elmfire.data + inputs/*.tif, EPSG:5179). 지금은 의성 범위
 (x 1069200 ~ 1176600, y 1798200 ~ 1860600)라 그 밖의 화선은 ValueError로 거절한다.
 ELMFIRE · rasterio · scipy가 있는 곳(worker 이미지 · GPU 서버)에서 돈다. rasterio는 함수 안에서만
 불러 API 이미지에서도 이 파일을 불러올 수 있다.
-
-명령(DB 없이 GeoJSON만, app.predict.run_elmfire):
-  python -m app.predict.run_elmfire --deck ~/wfg/demo/deck --start p0.geojson \\
-      --base-at 2025-03-22T12:50+09:00 --source deck --weather asos.json --out p1_p8.geojson
 """
 
 import shutil

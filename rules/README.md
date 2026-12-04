@@ -201,29 +201,14 @@ sections a1 리 단위 구역 + 조립기 목록(구간별 마을)
 
 | 하려는 것 | 고칠 곳 |
 |---|---|
-| 사실 · 판정이 틀림(범위 · 단계 · 마을 · 대피소 판정 등) | `core/` · `bundles/` + 그 묶음 테스트 |
+| 사실 · 판정이 틀림(범위 · 단계 · 마을 · 대피소 판정 등) | `core/` · `bundles/` |
 | 여러 묶음이 같이 쓰는 계산 | `context.build_context()` |
-| 새 입력 자료 | `context.Inputs` + 쓰는 묶음 + `tests/unit/rules_example.py` |
+| 새 입력 자료 | `context.Inputs` + 쓰는 묶음 |
 | LLM 문장 · 항목에 넣을 값 | `items/`(`facts` · `finding`) · `sections/`(블록 · `use` · `anchors`) · 에이전트 지시문 |
 | 요청 표의 기관 · 요청 문구 | `items/requests.py` |
 | 새 항목 | `items/` + `sections/` + `llm_input.ITEMS` |
 
-## 7. 테스트
-
-- `tests/unit/test_rules_*.py`: 묶음 · 항목별 **핵심 경우만**
-- `tests/unit/rules_example.py`: 2025-03-22 12:50 의성 예시(`inputs()` 기본, `full_inputs()` 전체 자료)
-
-```bash
-uv run pytest tests/unit/test_rules_*.py -q
-uv run ruff check rules tests/unit && uv run ruff format --check rules tests/unit
-```
-
-## 8. 아직 없는 것
-
-- DB → `Inputs` 어댑터(app 쪽). 기지별 대기 수 = 대기(`AVAILABLE`) 자원 수, 투입 수 = 이 산불에 연결된(`resources.deployed_incident_id`) 자원 수
-- 에이전트(지시문 · 근거 검색 · LLM 호출 · 문장 검사)
-
-## 9. 관련 문서 (wfg-docs `docs/설계/`)
+## 7. 관련 문서 (wfg-docs `docs/설계/`)
 
 - `규칙-엔진-설계.md`: R-xx · L-xx 규칙 번호와 근거(일부는 옛 14개 항목 번호)
 - `LLM-입력-정리.md` 「제안 목표와 입력 형식 (11/7)」, `LLM-입력-예시.json` · `LLM-출력-예시.json`

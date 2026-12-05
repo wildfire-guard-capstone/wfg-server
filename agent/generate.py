@@ -1,29 +1,5 @@
 # ruff: noqa: E501
-"""대응 제안 생성: 항목마다 (조건별 입력) → 근거 검색 → EXAONE → 생성 뒤 단계 → (최대 2회 다시) → 조립.
-
-    agent = Agent(LLM(url), Evidence(url), known_names, condition="C3")
-    items, logs = agent.run(common, rule_items, prev)
-
-- 11/17 네 단계: LLM이 한 항목을 상황(situation) → 상태(status) → 판단(judgment) → 제안(proposals)으로 쓴다.
-- 11/19 평가 조건 재설계(「대응 제안 평가 조건 · 지표 재설계(20261118) v2」): 세 조건이 같은 흐름 · 같은 다시 쓰기 횟수 ·
-  같은 온도를 쓰고, 입력 구획(prompt.messages)과 생성 뒤 단계만 조건에 따라 켜고 끈다(표 8).
-
-  | 단계                                         | C1 | C2 | C3 |
-  | 표기 정리 · 주어 지우기 · 구분 바로잡기         | ○  | ○  | ○  |
-  | 되풀이 지우기(drop_restated · drop_repeated)   | ○  | ○  | ○  |
-  | 인용 바로잡기(fix_evidence) · 근거 ID 검사      | —  | ○  | ○  |
-  | 말투 검사 · 다시 쓰기(check.check_one 형식 부분) | ○  | ○  | ○  |
-  | 값 대조 검사 · 다시 쓰기(check_facts · value_errors · 짝 · 「최소 N동」 · 값 잃음) | — | — | ○ |
-  | 권한 검사                                     | 없앰(P1)        |
-
-  C1 = 원자료 표만(검색 없음), C2 = 원자료 표 + 검색 상위 k개, C3(제품) = 규칙층 판정 + 같은 검색(질의에 판정 값을 더함).
-  원자료 표 글은 common["raw_table"]으로 받는다. 판단 계산 값(calc.py) ·
-  판정 값 문장(situate.py) · 상황 한 줄(situation.summary)은 규칙층이 만든 것이라 C3에만 들어간다.
-- 화면 배치: 첫 섹션 = 상황 · 상태 · 판단 문단(fact 블록) → 제안 문단(paragraph 블록, LLM이 쓴 순서).
-  C3는 그 아래 규칙 엔진 섹션의 목록 · 표 · ※(판정 자료)를 소제목과 함께 둔다(채점 제외, P5).
-- 기록(logs)에 항목마다 질의 · 근거 · 보낸 메시지 전문 · 받은 답 원문 · 검사 결과가 남는다.
-- 보낸 메시지가 직전 회차와 글자까지 같은 항목은 직전 제안을 다시 쓴다(11/7).
-"""
+"""대응 제안 생성: 항목마다 (조건별 입력) → 근거 검색 → EXAONE → 생성 뒤 단계 → (최대 2회 다시) → 조립."""
 
 import hashlib
 import json
@@ -40,7 +16,6 @@ FAILED_TEXT = (
 ATTEMPTS = 3  # 처음 + 다시 쓰기 2회(세 조건 같음)
 FACT_KEY = -2  # 검사 결과에서 상황 · 상태 · 판단 문제의 자리
 # 다시 쓴 제안이 앞 시도의 같은 자리 제안보다 자료 값(이름 · 시각 · 수)을 이만큼 넘게 잃으면 한 번 더 쓰게 한다(C3, 값 대조의 일부)
-# (11/18 eval1118 회차 4 S3: 응원 기지 8곳 이름을 쓴 제안이 「19:20」 하나로 걸리자 다시 쓴 글이 「응원 기지에 대해」로 바뀜)
 LOST_MIN, LOST_SHARE = 3, 0.5
 NO_ALLOWED: tuple[set[str], set[str], str] = (set(), set(), "")
 
@@ -162,11 +137,11 @@ def assemble_parts(
     state: str,
     facts: dict[str, str] | None = None,
 ) -> dict[str, Any]:
-    """소제목 형식(11/24 BLUF, 제품 C3) → 화면용 항목.
+    """소제목 형식(BLUF, 제품 C3) → 화면용 항목.
 
     sections = [현황(kind facts: 상황 · 상태 · 파악 fact 블록)] + 보이는 소제목마다 [kind part: 핵심 판단 근거(reason) →
     제안(paragraph, part 칸) → 판단 근거(basis, 이름표 뗀 문장) → 자세히 보기(detail, show_detail일 때만)] + [kind notes: ※ 안내
-    — 화면 「누락된 정보」]. paragraph 블록은 예전 꼴에 part 칸만 더해 비교 · 어시스턴트 · 보고서가 그대로 읽는다.
+    — 화면 「누락된 정보」]. paragraph 블록은 기본 꼴에 part 칸만 더해 비교 · 어시스턴트 · 보고서가 그대로 읽는다.
     출처 목록(evidence)은 화면 번호 순서(제안 → 판단 근거)대로 처음 나온 차례."""
     sections: list[dict[str, Any]] = [{"title": "", "kind": "facts", "blocks": fact_blocks(facts)}]
     cited: dict[str, None] = {}
@@ -233,8 +208,8 @@ def assemble_parts(
 def fix_evidence(p: dict[str, Any], by_id: dict[str, dict[str, Any]]) -> dict | None:
     """quote가 단 근거가 아니라 같은 호출의 다른 청크에서 왔으면 evidence를 그 청크로 바로잡는다(기록을 남김).
 
-    EXAONE은 맞는 문장을 옮기고도 ID를 옆 청크로 다는 일이 잦다(tune4: 257개 중 74개). quote가 출처를 알려 주므로
-    코드가 고친다. 어느 청크에도 없는 quote는 고치지 않는다. 11/19: C2 · C3 모두(D8).
+    EXAONE은 맞는 문장을 옮기고도 ID를 옆 청크로 다는 일이 잦다. quote가 출처를 알려 주므로
+    코드가 고친다. 어느 청크에도 없는 quote는 고치지 않는다. C2 · C3 모두.
     """
     q = p.get("quote", "")
     if not q or check.quote_ok(q, [by_id[e]["text"] for e in p["evidence"]]):
@@ -260,8 +235,8 @@ class Agent:
         k_naive: int | None = None,
         parts: bool = False,
     ):
-        """k = 검색 근거 수(C2 · C3 같음, D1). k_naive는 예전 이름(주면 k 대신 쓴다).
-        parts = 11/24 소제목 형식(BLUF, 제품 C3 전용 — 앱 · 시범 실행이 켠다. C1 · C2와 평가 재현은 끈 채로 예전 흐름)."""
+        """k = 검색 근거 수(C2 · C3 같음). k_naive는 k의 다른 이름(주면 k 대신 쓴다).
+        parts = 소제목 형식(BLUF, 제품 C3 전용 — 앱 · 시범 실행이 켠다. C1 · C2와 평가 재현은 끈 채로 기본 흐름)."""
         if condition not in prompt.CONDITIONS:
             raise ValueError(f"condition은 {prompt.CONDITIONS} 가운데 하나: {condition}")
         if parts and condition != "C3":
@@ -289,7 +264,7 @@ class Agent:
             temperature=0.2
             if attempt == 1
             else 0.5,  # 다시 쓸 때 같은 답이 나오지 않게(세 조건 같음)
-            # 11/17 네 단계: 상황 · 상태 · 판단 문단이 더해져 답이 길다(E4 · E6은 3,000토큰을 넘을 수 있음)
+            # 네 단계: 상황 · 상태 · 판단 문단이 더해져 답이 길다(E4 · E6은 3,000토큰을 넘을 수 있음)
             max_tokens=6144 if self.thinking else 4096,
             tag=tag,
         )
@@ -576,7 +551,7 @@ class Agent:
             )
         return [r[0] for r in res], [r[1] for r in res]
 
-    # ── 11/24 소제목 형식(BLUF, 제품 C3) ─────────────────────────────────
+    # ── 소제목 형식(BLUF, 제품 C3) ─────────────────────────────────
     def prepare_parts(
         self,
         common: dict,
@@ -630,7 +605,7 @@ class Agent:
         texts: dict,
         log: dict,
     ) -> None:
-        """제안 표기 정리 · 인용 바로잡기(예전 흐름과 같은 단계)."""
+        """제안 표기 정리 · 인용 바로잡기(기본 흐름과 같은 단계)."""
         for p in props:
             p["text"] = check.strip_subject(check.tidy(p.get("text") or ""), reader)
             p["text"], cites = check.drop_cite_sentences(p["text"])
@@ -765,7 +740,7 @@ class Agent:
         base_at = str((common.get("proposal") or {}).get("base_at") or "")[-5:]
         now = (base_at, (flags or {}).get("now_ha")) if base_at and flags else None
         # 쓸 수 있는 다른 항목 번호 = [관련 항목의 일]의 번호 + 판정 한 줄 · 규칙 엔진 see가 가리키는 번호
-        # (11/24 bluf-r4: E2 · E4가 E6 대신 「(S6)」을 씀 — 모든 번호를 받으면 못 잡는다)
+        # (E2 · E4가 E6 대신 「(S6)」을 씀 — 모든 번호를 받으면 못 잡는다)
         codes_ok = parts.codes_of(item, part["related"])
         approaching, all_near = check.approach_table(by_items)
         all_near = all_near and item["id"] in check.EVAC_ITEMS
@@ -810,7 +785,7 @@ class Agent:
                 e.replace("판단 문장", "파악 문장").replace("판단 문단", "파악 문단")
                 for e in fact_errs
             ]
-            # 항목 번호는 제안 · 판단 근거에만(11/24 bluf-r4 E4 상태: 「도로 통제 요청이 이미 (S6) 포함되어 있다」)
+            # 항목 번호는 제안 · 판단 근거에만(예: 상태 문단의 「도로 통제 요청이 이미 (S6) 포함되어 있다」)
             for step in FACT_STEPS:
                 keep = []
                 for s in check.split_sentences(facts.get(step) or ""):
@@ -860,7 +835,7 @@ class Agent:
                     bad.setdefault(i, []).extend(x)
                 if x := check.touch_errors(p.get("text") or "", approaching, all_near):
                     bad.setdefault(i, []).extend(x)
-                # 「대상만 바꿔 나눔」은 다시 쓰게만 한다(11/24 bluf-r4 E4: 대피소가 다른 두 제안 가운데 하나가 빠짐)
+                # 「대상만 바꿔 나눔」은 다시 쓰게만 한다(지우면 대피소가 다른 두 제안 가운데 하나가 빠진다)
                 if i in bad:
                     bad[i] = [
                         check.SOFT + e if e.startswith("같은 조치를 대상만 바꿔") else e

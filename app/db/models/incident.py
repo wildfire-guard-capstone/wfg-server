@@ -25,7 +25,7 @@ class Incident(Base):
     """산불 하나. 현재 상황(``situation``)과 현재 대응단계를 담는다."""
 
     __tablename__ = "incidents"
-    # 같은 보고자 · 같은 요청 번호 = 같은 보고(통신 재전송) → 산불 하나(명세 2.4, 11/10)
+    # 같은 보고자 · 같은 요청 번호 = 같은 보고(통신 재전송) → 산불 하나(명세 2.4)
     __table_args__ = (
         UniqueConstraint(
             "reported_by", "idempotency_key", name="incidents_reported_by_idempotency_key_key"
@@ -41,7 +41,7 @@ class Incident(Base):
     reported_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     report_text: Mapped[str | None] = mapped_column(Text)
     reporter_org: Mapped[str | None] = mapped_column(String(100))
-    # 신고 기관명(reporter_org)과 둘 중 하나는 있다(INC-02에서 검사, 11/23)
+    # 신고 기관명(reporter_org)과 둘 중 하나는 있다(INC-02에서 검사)
     reporter_name: Mapped[str | None] = mapped_column(String(50))
     reporter_phone: Mapped[str] = mapped_column(String(20))
     status: Mapped[IncidentStatus] = mapped_column(
@@ -64,7 +64,7 @@ class Incident(Base):
 
 
 class IntakeRecord(Base):
-    """기관별 접수 기록 1줄 — 상황 보고자가 최초 보고 때 함께 낸다(요구사항 IntakeRecord, QA 11/23).
+    """기관별 접수 기록 1줄 — 상황 보고자가 최초 보고 때 함께 낸다(요구사항 IntakeRecord).
 
     산불 하나에 여러 줄. 신고자 정보(``incidents.reporter_*``)와 다르다: 같은 산불을 어느 기관이
     언제 어떤 경로로 접수했는지 적는다.

@@ -130,7 +130,7 @@ def save_proposal(
 
     1. 버전 = 예측의 시작 화선 번호(발화점이면 0) . 같은 화선 안 순번
     2. proposals 1행(현재 · P5 단계, 엔진 묶음) + 항목마다 proposal_items 1행
-    3. 산불 대응단계 = 이번 현재 기준 단계(예측할 때만 판정, 11/9)
+    3. 산불 대응단계 = 이번 현재 기준 단계(예측할 때만 판정)
     4. 이벤트 로그: PROPOSAL_CREATED(버전 · 계기 · 바뀐 항목 수), failed 항목마다 ITEM_NO_EVIDENCE
     """
     engine_items = {it["id"]: it for it in llm_input["items"]}

@@ -1,7 +1,7 @@
 """S1 대응단계 판단 · 격상 검토 · 지휘권 인계: 엔진 JSON 묶음에서 S1 입력을 만든다.
 
 판정하지 않는다. `stage` · `area` · `commander` 묶음에서 고르고, 이름을 바꾸고, 틀을 채운다.
-협의할지 · 인계할지는 LLM이 사실과 근거 청크(p.91 · 시행령 제21조②)를 보고 정한다(11/7).
+협의할지 · 인계할지는 LLM이 사실과 근거 청크(p.91 · 시행령 제21조②)를 보고 정한다.
 결과는 `proposal_items.detail`에 그대로 저장되고 LLM 입력의 항목 부분이 된다.
 """
 
@@ -11,7 +11,7 @@ from rules.core.convert import num_text
 
 ID, NAME = "S1", "대응단계 판단·격상 검토·지휘권 인계"
 
-# 추세 → 상황 이름(이름 바꾸기). 하향 기준이 없어 down도 유지로 봄(D, 11/5)
+# 추세 → 상황 이름(이름 바꾸기). 하향 기준이 없어 down도 유지로 봄(D)
 STATUS = {"up": "escalation_expected", "same": "maintain", "down": "maintain"}
 
 
@@ -76,7 +76,7 @@ def _finding(status: str, facts: dict[str, Any]) -> str:
     3. escalation_expected: 「현재 기준 ○(…) · P5 기준 ○(…) → 5시간 안에 ○ 기준 도달 예상」
        maintain, 두 단계가 같음: 「현재 · P5 기준 모두 ○(현재 근거 → P5 근거)」
        maintain, P5가 더 낮음: 「현재 기준 ○(…) · P5 기준 ○(…)」
-    4. 끝에 「지휘권자 지금」, 올라가면 구간마다 「 → 곧(from ~ until)」(11/19 평가 R1)
+    4. 끝에 「지휘권자 지금」, 올라가면 구간마다 「 → 곧(from ~ until)」
     """
     now, p5, change = facts["now"], facts["p5"], facts["change"]
     basis_now, basis_p5 = _basis(now), _basis(p5)  # 1

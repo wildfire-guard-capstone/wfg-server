@@ -15,7 +15,7 @@ def area_bundle(ctx: Context) -> dict[str, Any]:
 
     1. P1 ~ P8 면적에 끝 시각을 붙인다
     2. 기준 = 다음 단계 면적 기준 · 100 ha(대형산불) · 1,000 ha 중 지금 면적보다 큰 것
-    3. 기준마다 P8 안에서 처음 넘는 구간 — 넘는 게 없으면 넣지 않는다(11/7)
+    3. 기준마다 P8 안에서 처음 넘는 구간 — 넘는 게 없으면 넣지 않는다
     """
     area_now = ctx.areas_ha[0]
     slices = [(p, ctx.areas_ha[p]) for p in range(1, MAX_P + 1)]  # 1

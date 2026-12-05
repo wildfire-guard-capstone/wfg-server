@@ -21,8 +21,8 @@ def timing(ctx: Context, p: int) -> dict[str, Any]:
 
     1. 구간(J1): 0 이미 닿음 · 1 ~ 5 위험구역 · 6 ~ 8 잠재 위험구역
     2. 닿을 수 있는 구간: `from` = 0시 + (n − 1)시간 · `until` = 0시 + n시간(P0 = 「지금」)
-    3. `passed` = 구간 끝이 생성 시각보다 이름(정정 버전의 「예상 시각 경과」, 11/7)
-    4. `night` = 구간의 시작이나 끝이 밤(J2, 11/7). 이미 닿았으면 0시로 본다
+    3. `passed` = 구간 끝이 생성 시각보다 이름(정정 버전의 「예상 시각 경과」)
+    4. `night` = 구간의 시작이나 끝이 밤(J2). 이미 닿았으면 0시로 본다
     """
     t = p_time(ctx.base_at, p)
     night = is_night(t, *ctx.site) or (p > 0 and is_night(p_time(ctx.base_at, p - 1), *ctx.site))
@@ -39,7 +39,7 @@ def timing(ctx: Context, p: int) -> dict[str, Any]:
 def reach_timing(
     ctx: Context, p: int, touched: bool, places: Sequence[BaseGeometry]
 ) -> dict[str, Any]:
-    """대피 대상(마을 · 취약시설)의 시각 칸. 불이 닿지 않으면 닿는 구간 대신 다가오는 거리(11/25).
+    """대피 대상(마을 · 취약시설)의 시각 칸. 불이 닿지 않으면 닿는 구간 대신 다가오는 거리.
 
     1. `touched` = 실제로 닿나
     2. 닿지 않으면 `from`은 없음 · `until` = 그 범위(P5 · P8)의 시각 · 밤도 그 시각으로 본다

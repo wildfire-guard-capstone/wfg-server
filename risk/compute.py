@@ -1,17 +1,4 @@
-"""위험도 R = Σ(가중치 × 등급) ÷ Σ가중치 — 값이 있는 변수만(위험도-정리.md 「계산식」).
-
-    res = compute_risk(RiskInputs(p5, perimeter, static, weather, rain_7d, zones, stations))
-    res.score                 # R(1.00 ~ 5.00), 소수 둘째 자리로 보인다(표시 안 A, 10/5)
-    res.factors               # 변수 22개: 값 · 등급 · 가중치(CSV · 다시 나눈 값) · 기여
-    res.missing               # 값이 없어 뺀 변수
-
-변수 종류별 처리(「산불 발생 후 위험도 정의」 사안 3):
-- 변하지 않는 값 13개: 지역 격자의 칸 등급을 P5 겹침 비율로 가중평균
-- 매번 바뀌는 값 8개: weather.summarize(0 ~ 5시간 6개 시각, 칸 등급 → 면적 가중 → 시각 평균)
-- 취약계층 수: 구역 인원 × (P5 ∩ 구역) ÷ 구역 면적을 더한 뒤 반올림해 등급(겹친 만큼 합산)
-- 소방서와의 거리: 현재 화선 경계에서 가장 가까운 소방서 · 119안전센터 · 119지역대까지
-  (안에 있으면 0 km)
-"""
+"""위험도 R = Σ(가중치 × 등급) ÷ Σ가중치 — 값이 있는 변수만(위험도-정리.md 「계산식」)."""
 
 import math
 from collections.abc import Sequence
@@ -43,7 +30,7 @@ from risk.grid import StaticGrid
 from risk.overlap import Weights, grid_weights, weighted_mean, zone_sum
 
 TIMED_KEYS = ("temp", "precip", "wind", "humidity", "pressure", "ground_temp", "moisture")
-# 연료 축의 지역 격자 변수(수분함량 제외). burnable_only면 탈 수 있는 칸만 평균한다(README F-1)
+# 연료 축의 지역 격자 변수(수분함량 제외). burnable_only면 탈 수 있는 칸만 평균한다
 FUEL_STATIC_KEYS = (
     "fuel_type", "fuel_load", "fuel_depth", "stand_age", "canopy_height", "canopy_cover",
 )  # fmt: skip
@@ -62,16 +49,16 @@ class RiskInputs:
     zones: Sequence[tuple] = ()
     stations: Sequence[BaseGeometry] = ()
     mode: str = "mean_0_5"
-    # 결합식: "sqrt_hx" = √(위해 H × 노출 X)(기본, 11/10) · "mean" = 한 번에 가중평균(예전)
+    # 결합식: "sqrt_hx" = √(위해 H × 노출 X)(기본) · "mean" = 한 번에 가중평균
     combine: str = "sqrt_hx"
     # 팀 추가 노출 변수 가중치(criteria.EXPOSURE_VARIABLES). {} 이면 AI Hub 변수만
     exposure: dict = field(default_factory=lambda: dict(DEFAULT_EXPOSURE))
     # 주택 좌표 (k, 2) — 「1 km 안 주택 수」, 없으면 그 변수 값 없음
     houses_xy: np.ndarray | None = None
-    # 노출(주택 수 · 취약계층)을 세는 범위 = P5 + 이 거리(m). 0이면 취약계층은 P5 안만(11/10 이전)
+    # 노출(주택 수 · 취약계층)을 세는 범위 = P5 + 이 거리(m). 0이면 취약계층은 P5 안만
     exposure_radius_m: float = HOUSE_RADIUS_M
     # True: 연료 6개는 P5 중 탈 수 있는 칸만 평균(안 타는 땅이 섞여 연료 위험이 묽어지지 않게).
-    # False: 예전 방식(안 타는 칸 = 1등급으로 같이 평균) — 비교용
+    # False: 안 타는 칸도 1등급으로 같이 평균(비교용)
     burnable_only: bool = True
     sources: dict[str, str] = field(default_factory=dict)  # 변수 → 자료 출처(화면용)
 
@@ -292,8 +279,8 @@ def compute_risk(inp: RiskInputs) -> RiskResult:
        X = 주택 수 · 취약계층(P5 + 1 km) · 소방서 거리 가중평균, R = √(H × X).
        둘 다 1 ~ 5라 R도 1 ~ 5.
        노출이 낮으면(사람 · 집이 없고 작은 불) 조건이 나빠도 R이 낮다.
-       combine="mean": 값이 있는 모든 변수를 가중치 합으로 나눈 가중평균(11/10 이전).
-    가중치 = AI Hub CSV 20개(criteria.VARIABLES) + 팀 추가 노출 변수(inp.exposure, 11/10).
+       combine="mean": 값이 있는 모든 변수를 가중치 합으로 나눈 가중평균.
+    가중치 = AI Hub CSV 20개(criteria.VARIABLES) + 팀 추가 노출 변수(inp.exposure).
     """
     static, notes = _static_factors(inp)
     by_key = {f.key: f for f in static + _timed_factors(inp) + _infra_factors(inp)}  # 1

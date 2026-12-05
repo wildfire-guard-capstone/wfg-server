@@ -1,19 +1,4 @@
-"""서버 기상(predictions.weather 모양) → ELMFIRE 기상 입력(시간마다 한 장).
-
-예측 요청 때 서버가 받은 9시간 기상(0시 = 화선 관측 시각을 내림한 정시, 1시간 간격)을
-DB에 저장하지 않고 그대로 ELMFIRE 입력으로 바꾼다.
-
-  wind_speed (m/s, 10 m)  → ws (mph)  × 2.23694 (× wind_mult). 덱 WS_AT_10M=.TRUE.이 ×0.87
-  wind_dir (°, 불어옴)    → wd (°)    그대로
-  temp (℃) · humidity (%) · precip (mm)
-                          → m1 · m10 · m100 (%)  평형수분(Simard 1968) → 시간지연(1 · 10 · 100 h)
-
-의성 덱의 m1_obs · m10_obs · m100_obs와 같은 식이다(관측소 기온 · 습도로 계산).
-다른 점: 덱은 3월 1일부터 쌓아 온 값(m10 · m100 시작 15 %)이고, 서비스는 9시간뿐이라
-m10 · m100 시작값을 0시 평형수분으로 둔다(init으로 바꿀 수 있음).
-
-numpy만 쓴다(래스터 쓰기는 app.predict.elmfire) — API 이미지에서도 시험할 수 있다.
-"""
+"""서버 기상(predictions.weather 모양) → ELMFIRE 기상 입력(시간마다 한 장)."""
 
 from dataclasses import dataclass
 from datetime import datetime

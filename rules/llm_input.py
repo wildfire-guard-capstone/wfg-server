@@ -1,4 +1,4 @@
-"""LLM 입력 조립: 엔진 입력 → 공통 결과 → 엔진 묶음 → 12개 항목 입력 + 섹션(11/7 형식).
+"""LLM 입력 조립: 엔진 입력 → 공통 결과 → 엔진 묶음 → 12개 항목 입력 + 섹션.
 
 이 결과가 `proposals.context`(묶음) · `proposal_items.detail`(항목)로 저장되고, 에이전트가 항목마다
 LLM을 부른다(action 블록이 있는 항목만). 판정은 묶음까지이고, 여기서는 순서대로 모으기만 한다.
@@ -34,7 +34,7 @@ from rules.sections.s5 import s5_sections
 from rules.sections.s6 import e6_sections, s6_sections
 
 Bundles = dict[str, Any]
-# 항목 순서(11/7 12개). 섹션 함수가 묶음을 더 보는 항목(S1 · E1)은 묶음도 넘긴다
+# 항목 순서(12개). 섹션 함수가 묶음을 더 보는 항목(S1 · E1)은 묶음도 넘긴다
 ITEMS: list[tuple[Callable[[Bundles], Any], Callable[..., Any], bool]] = [
     (s1_input, s1_sections, True),
     (s2_input, s2_sections, False),
@@ -75,7 +75,7 @@ def build_common(bundles: Bundles, incident: dict[str, Any]) -> dict[str, Any]:
     """모든 호출의 `common`: 읽는 사람 · 산불(어댑터가 DB에서) · 제안서 시각 · 단계 · 지휘권자.
 
     지휘권자에는 올라가는 구간(`steps`)도 싣는다 — 모든 항목이 「곧」의 시각을 「5시간 뒤」가 아니라
-    기준을 넘는 시각으로 보게(11/19 평가 R1). 지금 = 곧이면 빈 목록.
+    기준을 넘는 시각으로 보게. 지금 = 곧이면 빈 목록.
     """
     t, c = bundles["time"], bundles["commander"]
     return {

@@ -30,7 +30,7 @@ class AgentWriter:
     names: Callable[[], set[str]] = set  # 지명 목록(제안 문장의 이름 검사) — 쓸 때 부른다
     workers: int = 4
     name: str = "agent"
-    # 11/24 소제목 형식(BLUF): 제품은 켠다. 화면(wfg-client)이 새 블록
+    # 소제목 형식(BLUF): 제품은 켠다. 화면(wfg-client)이 새 블록
     # (reason · basis · detail)을 그려야 하므로
     # 화면 PR을 먼저 머지한다(11-18 PR #11과 같은 순서)
     parts: bool = True

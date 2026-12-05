@@ -55,7 +55,7 @@ def counts_by_base(
 
 
 def linked_counts(session: Session, incident_id: int) -> dict[str, int]:
-    """이 산불에 연결된(투입) 헬기 · 차량 수(resources.deployed_incident_id, 11/6)."""
+    """이 산불에 연결된(투입) 헬기 · 차량 수(resources.deployed_incident_id)."""
     rows = session.execute(
         select(Resource.kind, func.count())
         .where(Resource.deployed_incident_id == incident_id)

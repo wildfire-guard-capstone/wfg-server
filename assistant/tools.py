@@ -7,7 +7,7 @@
 - 근거 문서(chunk): 제안서 항목이 인용한 원문, 규칙 엔진 판정 근거, 근거 검색(RAG) 결과.
 
 도구는 값을 계산하거나 판정하지 않는다(판정은 규칙 엔진). 없는 값은 「모름」 Fact로 이유와 함께 넘긴다
-— 그래야 LLM이 「~ 정보가 없어」라고 근거 있게 답한다(근거 부족 규칙, 11/6).
+— 그래야 LLM이 「~ 정보가 없어」라고 근거 있게 답한다(근거 부족 규칙).
 """
 
 import re
@@ -96,7 +96,7 @@ ZONE = {
 
 
 def reach(x: dict[str, Any]) -> str:
-    """도달 시각 표기: 지금(이미 닿음) · 15:50~16:50(밤). 닿지 않고 다가오기만 하면 거리(11/25)."""
+    """도달 시각 표기: 지금(이미 닿음) · 15:50~16:50(밤). 닿지 않고 다가오기만 하면 거리."""
     if x.get("until") == "지금" or x.get("zone") == "burning":
         out = "지금(이미 닿음)"
     elif x.get("touched") is False:
@@ -126,7 +126,7 @@ def field_text(f: dict[str, Any]) -> str:
 
 
 def admin_of(v: dict[str, Any]) -> list[str]:
-    """마을 줄의 대피 대상 행정리 이름(묶음 줄의 admin_villages, 11/25). 없으면 빈 목록."""
+    """마을 줄의 대피 대상 행정리 이름(묶음 줄의 admin_villages). 없으면 빈 목록."""
     return [a["name"] if isinstance(a, dict) else a for a in v.get("admin_villages") or []]
 
 
@@ -571,7 +571,7 @@ class ToolBox:
                 )
             )
         edge = _b(ctx, "villages").get("edge") or []
-        if edge:  # RE-R3 D1: 리 경계만 걸치고 8시간 안 주택이 없는 리 — 대피 대상에서 뺐음을 알린다
+        if edge:  # 리 경계만 걸치고 8시간 안 주택이 없는 리 — 대피 대상에서 뺐음을 알린다
             r.facts.append(
                 Fact(
                     "context.villages.edge",
@@ -668,7 +668,7 @@ class ToolBox:
                         ZONE.get(z["zone"], z["zone"]),
                     )
                 )
-                if admin_of(z):  # 대피 대상 행정리(인구는 집 수 비율로 나눈 추정, 11/25)
+                if admin_of(z):  # 대피 대상 행정리(인구는 집 수 비율로 나눈 추정)
                     r.facts.append(
                         Fact(
                             f"context.villages.{z['zone']}[{vid}].admin_villages",

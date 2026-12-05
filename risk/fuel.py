@@ -1,17 +1,4 @@
-"""연료 변수 6개(수분함량 제외)를 ELMFIRE 입력의 연료 모델 번호(fbfm) · 수관 래스터에서 만든다.
-
-연료 값은 확산 예측에 쓴 ELMFIRE 입력(11/1, 팀)을 그대로 쓴다(README F-1 ~ F-6):
-- `inputs/fuel_model_mapping.csv`  fbfm ↔ 국내 연료 모델(수종 · 영급 · 경급,
-  국립산림과학원 연구자료 제1036호 표 5 ~ 7). h1 · h10 · h100 · 낙엽층은 덱 단계 2의
-  원문 오류 보정이 반영된 값
-- `scripts/fuel_table_raw.csv`     같은 표 원문(연소가능 수관연료량 · 유기물층, t/ha)
-- `inputs/fuel_models.csv`         ELMFIRE 연료 사전(GR1 · GR2 · GS2 연료량 lb/ft², 연료층 깊이 ft)
-- `inputs/cc.tif` · `ch.tif`       수관피복률(%: 임상도 밀도 소 30 · 중 55 · 밀 85) ·
-  수관높이(m × 10)
-
-11/10 A′ 덱은 연료층 깊이 · 표면적비만 바꾸고 모델 번호 · 이름 · 연료량은 11/1과 같다. A′ 릴리스에는
-대응표 두 개가 없어 `tables`로 11/1 덱의 표를 쓴다(load_fuel_models).
-"""
+"""연료 변수 6개(수분함량 제외)를 ELMFIRE 입력의 연료 모델 번호(fbfm) · 수관 래스터에서 만든다."""
 
 import csv
 from dataclasses import dataclass
@@ -19,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
-LB_FT2_PER_T_HA = 0.020482  # 덱 README: t/ha × 0.020482 = lb/ft²
+LB_FT2_PER_T_HA = 0.020482  # t/ha × 0.020482 = lb/ft²
 CM_PER_FT = 30.48
 CONIFER = {"소나무", "잣나무", "리기다소나무", "곰솔", "기타침엽수"}
 BROADLEAF = {"상수리나무", "굴참나무", "신갈나무", "기타활엽수"}
@@ -57,8 +44,8 @@ def load_fuel_models(deck: Path, tables: Path | None = None) -> dict[int, FuelMo
     """덱 폴더(elmfire_deck) → 연료 모델 번호별 위험도 연료 값.
 
     tables: 대응표(inputs/fuel_model_mapping.csv · scripts/fuel_table_raw.csv)를 읽을 덱,
-    비우면 deck. 11/9 · 11/10 최종 덱 묶음에는 이 두 표가 없다 — 연료 모델 번호가 11/1 덱과
-    같으므로 11/1 덱(<input>/elmfire_deck)의 표를 쓴다. 연료층 깊이 · GR · GS 연료량은 늘 deck의
+    비우면 deck. 최종 덱 묶음에 이 두 표가 없으면 연료 모델 번호가 같은
+    덱(<input>/elmfire_deck)의 표를 쓴다. 연료층 깊이 · GR · GS 연료량은 늘 deck의
     fuel_models.csv.
     """
     deck = Path(deck)

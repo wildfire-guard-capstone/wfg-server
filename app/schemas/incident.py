@@ -23,7 +23,7 @@ class IncidentSummaryOut(BaseModel):
 
 
 class IntakeRecordOut(BaseModel):
-    """기관별 접수 기록 1줄(11/23)."""
+    """기관별 접수 기록 1줄."""
 
     id: Id
     org_name: str
@@ -32,7 +32,7 @@ class IntakeRecordOut(BaseModel):
 
 
 class IncidentOut(BaseModel):
-    """명세의 alert_level은 11/6 DB에서 빠져 응답에 넣지 않는다(04 수정 필요 1번)."""
+    """명세의 alert_level은 DB에서 빠져 응답에 넣지 않는다(04 수정 필요 1번)."""
 
     id: Id
     name: str
@@ -61,7 +61,7 @@ class IncidentOut(BaseModel):
     situation_revision: str
     # 진행 중인 예측 작업(PRED-05로 진행 조회). 화면을 다시 열어도 진행 표시를 이어 간다
     running_operation_id: str | None
-    # 기관별 접수 기록(11/23). 접수 시각 순
+    # 기관별 접수 기록. 접수 시각 순
     intake_records: list[IntakeRecordOut]
 
 
@@ -91,7 +91,7 @@ class IntakeRecordIn(In):
 
 
 class IncidentCreateIn(In):
-    """위기경보(alert_level)는 받지 않는다 — 보내면 모르는 칸이라 422(04 수정 필요 1번, 11/9)."""
+    """위기경보(alert_level)는 받지 않는다 — 보내면 모르는 칸이라 422(04 수정 필요 1번)."""
 
     ignition_point: Geometry
     address: str = Field(min_length=1, max_length=200)
@@ -99,11 +99,11 @@ class IncidentCreateIn(In):
     reported_at: AwareDatetime
     report_text: str | None = None
     reporter_org: str | None = Field(None, max_length=100)
-    # 신고 기관명과 둘 중 하나는 필수(11/23). 기관이 신고하면 성명을 모를 수 있다
+    # 신고 기관명과 둘 중 하나는 필수. 기관이 신고하면 성명을 모를 수 있다
     reporter_name: str | None = Field(None, max_length=50)
     reporter_phone: str = Field(min_length=1, max_length=20)
     initial_perimeter: InitialPerimeterIn | None = None
-    # 기관별 접수 기록(11/23). 없으면 빈 목록
+    # 기관별 접수 기록. 없으면 빈 목록
     intake_records: list[IntakeRecordIn] = Field(default_factory=list, max_length=20)
 
     @model_validator(mode="after")

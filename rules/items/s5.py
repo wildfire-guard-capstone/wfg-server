@@ -20,7 +20,7 @@ def s5_input(bundles: dict[str, Any]) -> dict[str, Any] | None:
 
     1. 투입 인력 · 소속별 · 보낸 기관과 그 수
     2. 화선 전방 = 주 확산 방향 + 다음에 닿는 마을. 중심 이동 거리(`spread.km`)는 번지는 거리로
-       읽힐 수 있어 넘기지 않는다(11/7)
+       읽힐 수 있어 넘기지 않는다
     3. 바람 = 최대 풍속 · 풍향 · 시각(처음 ~ 끝)
     """
     crew, sp, w = bundles["resources"]["crew"], bundles["spread"], bundles["weather"]

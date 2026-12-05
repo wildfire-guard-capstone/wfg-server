@@ -1,21 +1,4 @@
-"""ELMFIRE 기상 입력 — 약속(인터페이스)과 갈아 끼우는 출처.
-
-어떤 출처든 ElmfireWeatherRequest를 받아 ElmfireWeatherInput 하나를 만든다. 예측 요청 때(PRED-01)
-서버가 출처로 입력을 만들고 — 못 만들면 WeatherUnavailable → 요청이 503 WEATHER_UNAVAILABLE,
-다른 기상으로 대신하지 않는다 — ELMFIRE 예측(app.predict.elmfire)은 이 입력만 받아 돌린다.
-예측은 출처를 모른다.
-
-출처(설정 PREDICTOR_WEATHER_FIELD, 예측마다 이름으로 바꿀 수 있다):
-  stations  실시간: 관측소 여러 곳 매분자료(0시까지) + 단기예보(뒤 8시간) → 600 m 보간
-            (app.weather.field)
-  deck      시연: 덱에 든 의성 관측 기상(2025-03-22 11:00부터)을 화선 시각부터 9시간
-            (app.weather.deck)
-
-입력 = 격자(ELMFIRE) + 발화점 칸 9시간(저장 · 규칙 엔진 · 프론트) + 출처 정보(이벤트 로그).
-발화점 칸 값은 ELMFIRE 격자와 같은 계산에서 꺼낸다 — 판정에 쓰는 바람과 확산에 쓴 바람이 같은
-관측소 · 시각 · 비율에서 나온다. 평균풍속 wind_speed는 판정 · 화면, 시간 안 가장 센 1분 풍속
-wind_max_1min · fuel_moisture_1h(m1)는 ELMFIRE 입력 기록(DB에만, PRED-04 응답에서 뺀다).
-"""
+"""ELMFIRE 기상 입력 — 약속(인터페이스)과 갈아 끼우는 출처."""
 
 import math
 from collections.abc import Mapping

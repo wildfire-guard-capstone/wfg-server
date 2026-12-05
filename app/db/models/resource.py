@@ -28,7 +28,7 @@ class ResourceBase(Base):
 
 
 class Resource(Base):
-    """헬기·차량 1대. 투입되면 ``deployed_incident_id``로 산불에 연결된다(A안, 11/6)."""
+    """헬기·차량 1대. 투입되면 ``deployed_incident_id``로 산불에 연결된다(A안)."""
 
     __tablename__ = "resources"
     __table_args__ = (

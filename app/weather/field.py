@@ -1,21 +1,4 @@
-"""관측소 여러 곳의 실시간 기상 → ELMFIRE 기상 입력(출처 stations).
-
-의성 시연 방식(관측소 보간)의 실시간판, B 방식.
-
-  1. 관측소 고르기: config/weather_stations.csv 중 덱 범위 + 여유(기본 20 km) 안
-  2. 관측(0시까지): AWS · ASOS 매분자료 → 시간마다 가장 센 1분 풍속 · 평균 · 풍향 · 기온 · 습도
-  3. 예보(1시간 뒤부터): 관측소 자리의 기상청 단기예보(초단기실황 · 초단기예보 · 단기예보, kma)
-     2 · 3은 동시에 부른다(관측소 25곳이면 한 번에 몇 초 — 차례로 부르면 1 ~ 2분)
-  4. 풍속 = 예보 × 그 관측소의 최근 3시간 돌풍 비율, 0시는 관측 돌풍 → 거리 가중 보간(600 m)
-  5. 발화점 칸 9시간(저장 · 판정용) = 같은 격자 · 같은 거리 가중에서 꺼낸다
-     풍향 · 1분 최대 풍속 = 격자의 그 칸, 평균풍속 · 기온 · 습도 · 강수 = 그 칸 가운데로 섞은 값
-     0시 표시 = 관측인 관측소의 가중치 합이 절반 이상이면 「관측」, 아니면 「예보」.
-     뒤 8시간은 「예보」
-계산은 spread.weather_field.
-
-관측소 하나가 실패하면 그 관측소만 뺀다. 남은 관측소가 min_stations보다 적으면 WeatherUnavailable
-— 예측 요청이 503 WEATHER_UNAVAILABLE로 끝난다(다른 기상으로 대신하지 않는다).
-"""
+"""관측소 여러 곳의 실시간 기상 → ELMFIRE 기상 입력(출처 stations)."""
 
 import csv
 import time
@@ -88,7 +71,7 @@ class StationField:
     stations: list[tuple[Station, tuple[float, float]]] = field(default_factory=load_stations)
     buffer_m: float = 20_000.0
     min_stations: int = 3
-    # 동시에 부를 수(1이면 차례로). 11/11 실측(25곳): 25개 5.2초 · 8개 19.1초 · 차례로 1 ~ 2분
+    # 동시에 부를 수(1이면 차례로). 실측(25곳): 25개 5.2초 · 8개 19.1초 · 차례로 1 ~ 2분
     workers: int = 25
     name: str = "stations"
     uses_server_weather: bool = False

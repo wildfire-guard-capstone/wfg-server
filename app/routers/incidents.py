@@ -314,7 +314,7 @@ FUTURE_SLACK_S = 300  # 관측 시각이 지금보다 이만큼 넘게 미래면
 
 
 def _reject_future(observed_at: datetime) -> None:
-    """화선 보고(PER-02) · 정정(PER-03) 공통: 5분 넘게 미래인 관측 시각은 거절(11/11 확정)."""
+    """화선 보고(PER-02) · 정정(PER-03) 공통: 5분 넘게 미래인 관측 시각은 거절."""
     if (observed_at - datetime.now(UTC)).total_seconds() > FUTURE_SLACK_S:
         raise ApiError(
             422,
@@ -350,7 +350,7 @@ def report_perimeter(
     idempotency_key: Annotated[str | None, Header()] = None,
 ):
     """PER-02. 새 실측 화선을 다음 버전으로 저장한다. 예측은 자동으로 돌리지 않는다
-    (산불 상세 needs_reprediction = true). 대응단계는 예측할 때 판정한다(11/9 결정 — 명세의
+    (산불 상세 needs_reprediction = true). 대응단계는 예측할 때 판정한다(명세의
     「화선 보고 때 단계 재판정」과 다름). Idempotency-Key는 받기만 한다."""
     incident = load_incident(db, user, incident_id)
     if incident.status is IncidentStatus.ENDED:

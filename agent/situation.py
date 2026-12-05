@@ -1,8 +1,8 @@
 # ruff: noqa: E501
-"""상황 판정 → 항목별 작성 지침을 고를 깃발(11/8 저녁 사용자 결정).
+"""상황 판정 깃발.
 
 규칙 엔진 bundles에서 이번 회차의 상황을 읽어 참 · 거짓 깃발로 만든다. 깃발은 판정이지 제안이 아니다 —
-11/19 재설계로 작성 지침(guides.py)은 없앴다. 지금은 C3(제품) 규칙층 구획의 「이번 상황」 한 줄(summary)과
+C3(제품) 규칙층 구획의 「이번 상황」 한 줄(summary)과
 지금 면적 검사에만 쓴다. 문장 내용과 근거는 LLM이 근거 검색으로 정한다.
 
     f = flags(bundles, items, common)
@@ -14,8 +14,7 @@ from typing import Any
 STAGE_NO = {"초기대응": 0, "1단계": 1, "2단계": 2, "3단계": 3}
 LARGE_HA = 100  # 대형산불 = 피해면적 100 ha 이상(시행령 제21조① · 매뉴얼 p.114)
 UPPER = ("도지사", "특별시장", "광역시장", "특별자치", "산림청장")
-# 송출 지역 변화(rules/bundles/alerts.py `_change`): new · up · same · down. 「same」도 빈 글이 아니라서
-# 예전에는 any(change)가 늘 참이었다(eval1118 회차 2 · 4 E5가 「모두 새로 진입」으로 잘못 씀, 11/18)
+# 송출 지역 변화(rules/bundles/alerts.py `_change`): new · up · same · down. 「same」은 변화로 보지 않는다
 ALERT_CHANGED = ("new", "up", "down")
 
 
@@ -105,7 +104,7 @@ def summary(f: dict[str, Any]) -> str:
     if f["large_now"]:
         size = f"대형산불(지금 {f['now_ha']} ha, 100 ha 이상)"
     elif f["large_soon"]:
-        # 11/17: 「지금 48.5 ha, 14:50 무렵 …」을 LLM이 「14:50 무렵 48.5 ha」로 뭉개서 시각을 뒤로 뺐다
+        # 지금 면적과 넘는 시각을 나눠 써서 LLM이 「14:50 무렵 48.5 ha」처럼 뭉개지 않게 한다
         size = (
             f"지금 면적 {f['now_ha']} ha, 대형산불 기준 100 ha를 넘을 수 있는 시각 {f['large_at']}"
         )

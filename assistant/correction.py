@@ -1,17 +1,5 @@
 # ruff: noqa: E501
-"""상황 정정(F-30, DB 설계 2.5): 자유 문장 → 정정 가능 항목의 변경안(확인 카드). 저장은 하지 않는다.
-
-1. 해석: LLM(prompt.CORRECTION) — 없거나 실패하면 규칙(정규식). LLM이 낸 수는 입력에 그 수가 있을 때만 받는다.
-2. 검사(도구):
-   - 대상 찾기: 마을 이름 → villages.id. 없으면 TARGET_NOT_FOUND, 여러 읍면에 같은 이름이면 AMBIGUOUS_TARGET(422)
-   - 허용 항목: 마을 대피 완료 · 대피명령 · 사전대피 완료, 투입 수(헬기 · 차량 · 인력, 합계와 기관별), 재난문자 송출
-   - 범위: 투입 수는 0 이상. 자원 테이블에 있는 칸(산림청 · 지자체 · 소방 헬기, 진화차 · 소방차)은 대기 + 이 산불
-     투입 대수(Context.capacity) 이하 — 넘는 줄은 확인안에서 빼고(ignored), 저장(COR-01) 때 다시 보면 409
-     RESOURCE_CAPACITY_EXCEEDED
-   - 이미 그 값이면 바꿀 것 없음(ignored)
-3. 변경안 = API CorrectionChange 꼴 {target, target_id, item, before, after} + 화면용 label.
-   before는 지금 상황(incidents.situation) 값이다. 확인(COR-01) 때 서버 값과 다시 대조한다.
-"""
+"""상황 정정(F-30, DB 설계 2.5): 자유 문장 → 정정 가능 항목의 변경안(확인 카드). 저장은 하지 않는다."""
 
 import re
 from dataclasses import dataclass, field

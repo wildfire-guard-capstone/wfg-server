@@ -1,7 +1,7 @@
 """PROP-01 ~ 04: 저장된 제안서(proposals · proposal_items)를 응답 모양으로(06 제안서 조회 API).
 
 - 한 번 만든 버전은 바뀌지 않는다 → 「변경」은 그 버전의 바로 앞 버전과 비교한 값이라 고정
-- 값은 영문 코드(단계 · 계기 · 진화/대피 · 구분 · 상태) — 명세 3.2 · 다른 API와 같음(11/10).
+- 값은 영문 코드(단계 · 계기 · 진화/대피 · 구분 · 상태) — 명세 3.2 · 다른 API와 같음.
   보여 주는 글(판정 한 줄 · 제안 문장 · 이름 · 표 열 이름)만 한글
 - 저장하는 칸은 늘지 않는다 — 다 읽을 때 계산
 """
@@ -79,7 +79,7 @@ def version_rows(session: Session, rows: Sequence[Proposal], limit: int) -> list
 def _block(b: dict[str, Any]) -> dict[str, Any]:
     if b.get("type") == "table":
         # 요청 표(S6 · E6)는 행이 사전(표 머리 순서 키),
-        # 11/24 자세히 보기 표(agent/parts.py)는 행이 이미 열 순서 배열
+        # 자세히 보기 표(agent/parts.py)는 행이 이미 열 순서 배열
         out = {
             "type": "table",
             "head": b["head"],
@@ -93,13 +93,13 @@ def _block(b: dict[str, Any]) -> dict[str, Any]:
             "rows": [{"text": r["text"]} for r in b["rows"]],
         }
         return out | ({"caption": b["caption"]} if b.get("caption") else {})
-    if b.get("type") == "detail":  # 11/24 소제목의 자세히 보기(목록 · 표 묶음)
+    if b.get("type") == "detail":  # 소제목의 자세히 보기(목록 · 표 묶음)
         return {
             "type": "detail",
             "show": bool(b.get("show")),  # LLM이 펼쳐 보이라고 했는지(화면은 true일 때만 그림)
             "blocks": [_block(d) for d in b.get("blocks", [])],
         }
-    if b.get("type") == "basis":  # 11/24 판단 근거 문장(이름표 뗀 글 · 출처 ID)
+    if b.get("type") == "basis":  # 판단 근거 문장(이름표 뗀 글 · 출처 ID)
         return {
             "type": "basis",
             "sentences": [
@@ -109,7 +109,7 @@ def _block(b: dict[str, Any]) -> dict[str, Any]:
     out = {k: v for k, v in b.items() if k not in HIDDEN}
     if b.get("type") == "paragraph":
         out["category"] = category_code(b.get("category"))  # 「즉시」 → IMMEDIATE
-        if b.get("details"):  # 그 제안의 자세한 자료(목록 · 표, 11/18) — 같은 꼴로
+        if b.get("details"):  # 그 제안의 자세한 자료(목록 · 표) — 같은 꼴로
             out["details"] = [_block(d) for d in b["details"]]
     return out
 
@@ -118,7 +118,7 @@ def sections_out(sections: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
     """문단의 quote_ok · action을 빼고 구분을 영문 코드로, 표 행을 열 순서 배열로."""
     return [
         {"title": s.get("title", ""), "blocks": [_block(b) for b in s.get("blocks", [])]}
-        | ({"kind": s["kind"]} if s.get("kind") else {})  # 11/24 소제목 형식: facts · part · notes
+        | ({"kind": s["kind"]} if s.get("kind") else {})  # 소제목 형식: facts · part · notes
         for s in sections
     ]
 

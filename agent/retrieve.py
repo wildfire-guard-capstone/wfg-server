@@ -1,10 +1,9 @@
 # ruff: noqa: E501
-"""근거 검색(RAG, 11/19 재설계 D1): C2 · C3가 같은 코드 · 같은 k로 근거 서버(/search)에서 찾는다.
+"""근거 검색(RAG): C2 · C3가 같은 코드 · 같은 k로 근거 서버(/search)에서 찾는다.
 
 - 질의 = 항목 이름 + 짧은 항목 범위(prompt.ITEM_SCOPE). C3(제품)는 규칙층 판정 값(닿는 대상 종류 · 시간대,
   judgment.kinds)을 질의에 더한다. C1은 검색하지 않는다.
-- 예전 앵커 검색(규칙 엔진이 매뉴얼 쪽 ID를 지정해 가져오기: rule_basis · anchor_basis · 요청 표 근거 칸)과
-  작성 지침 질의는 P1(프롬프트에 매뉴얼 지식을 넣지 않음)에 따라 없앴다. 어떤 조치를 제안할지는 LLM이 이 발췌에서 고른다.
+- 프롬프트에 매뉴얼 지식을 미리 넣지 않는다. 어떤 조치를 제안할지는 LLM이 이 발췌에서 고른다.
 """
 
 import re
@@ -13,7 +12,7 @@ from typing import Any
 from agent import cite
 from agent.clients import Evidence
 
-K = 5  # C2 · C3 공통(재설계 D1)
+K = 5  # C2 · C3 공통
 
 
 def query(name: str, scope: str, extra: list[str] | None = None) -> str:
@@ -39,7 +38,7 @@ def search(
     return out, log
 
 
-K_PART = 4  # 소제목 하나의 검색 근거 수(11/24 BLUF, 제품 C3)
+K_PART = 4  # 소제목 하나의 검색 근거 수(제품 C3)
 K_MAX = 10  # 소제목이 여럿인 항목의 근거 수 상한(같은 청크는 한 번)
 
 
@@ -52,7 +51,7 @@ def search_parts(
     k_max: int = K_MAX,
     k_single: int = K,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    """소제목별 검색(11/24 BLUF). parts = agent.parts.Part 목록.
+    """소제목별 검색. parts = agent.parts.Part 목록.
     질의 = 항목 이름 + 소제목 이름 + 다루는 것 + 판정 값 종류(extra) + 소제목과 이어진 요청 기관(query_words).
     소제목이 없는 항목은 질의 하나로 k_single개(지금과 같음). 소제목이 여럿이면 소제목마다 k_part개, 같은 청크는 먼저 찾은
     소제목에 한 번만, 합계 k_max개까지(소제목 차례대로 번갈아 채운다). 청크에 part(찾은 소제목)를 붙인다."""

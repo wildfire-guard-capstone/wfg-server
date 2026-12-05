@@ -1,18 +1,5 @@
 # ruff: noqa: E501  (계산 값 문장은 한 줄로 둔다)
-"""판단 계산 값(11/17 네 단계): 판단 문단에 필요한 더하기 · 빼기를 판정 값으로 미리 해 둔다.
-
-판단(상황과 상태를 맞대 본 결과)은 계산이 들어가는 일이 많다(「안평초등학교 수용 109명에 275명 → 166명 넘침」).
-LLM에게 계산을 맡기면 틀리고, 검사(check.py)는 판정에 없는 새 숫자를 막는다. 그래서 계산은 여기서 하고,
-문장은 LLM이 이 값으로 쓴다. 여기 값은 [판단 계산 값]으로 프롬프트에 들어가고 검사에서 허용 숫자가 된다.
-
-    lines = for_item("E4", items_by_id)   # ["(가정) …", "지금 대피할 괴산리 · 신월리 275명 → …", …]
-
-- E4: 대피소(머물 곳 후보) 수용 비교 — 첫 후보를 여러 마을이 함께 쓰면 합계, 마을마다 첫 후보 · 두 후보 합계
-- E5: 마을 → 대피 장소 짝(첫 후보가 모자란 마을은 두 곳)
-- (11/19 없앰) E3 「거주자 이송을 맡을 기관」: 담당 지정은 규칙층이 아니라 제안 문단이 쓴다(재설계 D3)
-- E1: 구역별 마을 수(이미 불이 닿은 마을도 위험구역), S4: 투입 헬기 · 인력(S3 판정)
-규칙 엔진 E4 facts(shelters)를 읽는다. 구조가 바뀌면 여기를 함께 고친다.
-"""
+"""판단 계산 값: 판단 문단에 필요한 더하기 · 빼기를 판정 값으로 미리 해 둔다."""
 
 from typing import Any
 
@@ -116,7 +103,7 @@ def shelter_check(e4: dict[str, Any]) -> dict[str, Any]:
             )
     if enough:
         lines.append(f"첫 후보 하나로 충분한 마을: {_join(enough)}.")
-    # 회차 1 3차: LLM이 「잠재 위험구역 마을」에 5시간 안 마을까지 넣음 → 구역을 함께 알린다
+    # LLM이 「잠재 위험구역 마을」에 5시간 안 마을까지 넣지 않게 구역을 함께 알린다
     p8 = [r["village"] for r in rows if r.get("zone") == "p8"]
     if p8:
         lines.append(
@@ -127,7 +114,7 @@ def shelter_check(e4: dict[str, Any]) -> dict[str, Any]:
 
 
 def shelter_table(e4: dict[str, Any]) -> list[dict[str, Any]]:
-    """E4 「대피소 지정」 자세히 보기(11/24 BLUF): 첫 후보에 몰리는 인원 표 — shelter_check와 같은 계산을 표로.
+    """E4 「대피소 지정」 자세히 보기: 첫 후보에 몰리는 인원 표 — shelter_check와 같은 계산을 표로.
     행 = ① 여러 마을이 함께 쓰거나 넘치는 첫 후보 ② 첫 후보만으로 모자라는 마을의 두 후보 합계."""
     rows: list[list[str]] = []
     first: dict[str, dict[str, Any]] = {}
@@ -179,10 +166,7 @@ def shelter_table(e4: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def pairing_lines(e4: dict[str, Any]) -> list[str]:
-    """E5: 마을 → 대피 장소 짝. 첫 후보가 넉넉하면 한 곳, 모자라면 두 곳(먼저 쓸 곳부터, 11/25).
-
-    전에는 첫 후보가 모자란 마을을 「장소를 아직 정할 수 없음」으로 넘겨서 E4는 대피소를 정하고
-    E5는 「정해지지 않았다」고 쓰는 모순이 생겼다(QA 4-8)."""
+    """E5: 마을 → 대피 장소 짝. 첫 후보가 넉넉하면 한 곳, 모자라면 두 곳(먼저 쓸 곳부터)."""
     enough = shelter_check(e4)["pairs"]
     out = []
     for r in _rows(e4):
@@ -193,7 +177,7 @@ def pairing_lines(e4: dict[str, Any]) -> list[str]:
 
 
 def zone_lines(e1: dict[str, Any]) -> list[str]:
-    """E1: 구역별 마을 수(회차 1 시험에서 LLM이 이미 불이 닿은 마을을 빼고 「위험구역 5곳」으로 셈 → 코드가 센다)."""
+    """E1: 구역별 마을 수(이미 불이 닿은 마을도 넣어 코드가 센다)."""
     z = (e1.get("facts") or {}).get("zones") or {}
     burning, p5, p8 = (
         [r["name"] for r in z.get(k) or [] if r.get("name")] for k in ("burning", "p5", "p8")

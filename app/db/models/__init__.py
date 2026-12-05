@@ -1,5 +1,5 @@
-"""ORM models for the 17 tables in wfg-docs `docs/설계/DB-설계.md` + admin_villages(행정리, 11/19)
-+ intake_records(기관별 접수 기록, 11/23).
+"""ORM models for the 17 tables in wfg-docs `docs/설계/DB-설계.md` + admin_villages(행정리)
++ intake_records(기관별 접수 기록).
 
 Importing this package registers every table on ``Base.metadata`` (Alembic needs that).
 """

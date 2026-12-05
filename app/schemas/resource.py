@@ -17,7 +17,7 @@ class ResourceOut(BaseModel):
     base_id: Id
     status: ResourceStatusName
     attrs: dict[str, Any]
-    # 명세 v0.4에는 없음 — 11/6 DB에 생긴 「투입된 산불」(04 수정 필요 2번)
+    # 명세 v0.4에는 없음 — DB에 생긴 「투입된 산불」(04 수정 필요 2번)
     deployed_incident_id: Id | None
 
 

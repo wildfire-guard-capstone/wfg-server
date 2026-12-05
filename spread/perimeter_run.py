@@ -1,23 +1,4 @@
-"""Run ELMFIRE on a prepared deck from an observed perimeter (or a point) and cut P0..P8.
-
-A *deck* is a folder like the 2025 Uiseong input (11/1): `elmfire.data` + `inputs/*.tif`
-(terrain, fuels, hourly weather bands). Time in the deck is seconds after weather band 1.
-
-One run folder:
-  inputs/*.tif     symlinks to the deck rasters, except
-    phi.tif        start perimeter: -1 inside, +1 outside (elmfire_level_set.f90: phi <= 0 starts
-                   burned with time of arrival = SIMULATION_TSTART)
-    adj.tif        deck spread-rate adjustment x `adj` (calibration multiplier)
-  elmfire.data     deck namelist with the time window, outputs and ignitions replaced
-  outputs/         time_of_arrival_*.tif (seconds after band 1; 0 / negative = not burned)
-
-Ranges follow the service definition: P0 = start perimeter, Pn = P0 + cells burned by t0 + n h.
-Pn is drawn along the time-of-arrival contour (not 30 m stairs) and widened evenly so its area
-equals the burned-cell area. Holes are filled (a range is an envelope, like 산불영향구역),
-so P0 <= P1 <= ... <= P8 by construction.
-
-Runs where ELMFIRE is installed (worker / GPU server): rasterio is imported inside functions.
-"""
+"""Run ELMFIRE on a prepared deck from an observed perimeter (or a point) and cut P0..P8."""
 
 import os
 import re
@@ -253,7 +234,7 @@ def run(
     toa[~(toa > 0)] = np.nan
     if is_point:  # the ignition cell itself
         start_mask = np.isfinite(toa) & (toa <= t_start_s + 1.0)
-        # ELMFIRE leaves no arrival time in the point-ignition cell (EC2 11/11: neighbours burned
+        # ELMFIRE leaves no arrival time in the point-ignition cell (neighbours burned
         # at +10 · +12 · +22 min, the ignition cell stayed empty), so P1 missed the ignition
         # point. The fire starts there — count that cell as burned from the start.
         row, col = rasterio.transform.rowcol(transform, start.x, start.y)
@@ -380,7 +361,7 @@ def smooth_range(res: RunResult, t_s: float, simplify_m: float = 3.0) -> BaseGeo
     return shape_.buffer(hi, quad_segs=2)
 
 
-# ── calibration (회차마다 직전 구간, 11/7 사용자 결정) ─────────────────────
+# ── calibration (회차마다 직전 구간) ─────────────────────
 
 
 @dataclass

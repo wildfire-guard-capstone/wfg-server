@@ -1,36 +1,15 @@
 # ruff: noqa: E501  (지시문은 문장 단위로 둔다)
-"""LLM 입력(11/19 평가 조건 재설계): 호출 1회 = 항목 하나 = 공통 지시문 + 조건별 입력 구획.
-
-- 11/17 네 단계: 한 항목을 상황 → 상태 → 판단 → 제안 네 문단으로 쓴다(네 문단 모두 LLM).
-- 11/19 재설계(「대응 제안 평가 조건 · 지표 재설계(20261118) v2」 5장 · 결정 D1 ~ D11):
-  - P1 프롬프트에 매뉴얼 내용을 넣지 않는다. 조치 · 기관 · 순서 · 기준은 검색 발췌(C2 · C3)로만 들어간다.
-    그래서 작성 지침(guides.py) · 문단 꼴 예시(style_examples.json) · 읽는 사람의 권한 줄을 없앴다.
-  - P6 지시문(SYSTEM)은 세 조건이 글자까지 같고 「근거 규칙」 한 줄만 다르다(EVIDENCE_RULE).
-    조건 차이는 사용자 입력의 구획으로만 낸다(표 7):
-      공통 = 읽는 사람(직위) · 산불 기본 정보 · 없는 자료 목록 · 이번 항목 · 다루는 것 · 다른 항목 · 마지막 지시
-      C1 · C2 = [원자료 표](평가 기준선 전용)
-      C3 = [규칙층 판정](판정 · 판정 값 문장 · 판단 계산 값 · 판정 자료) — 제품
-      C2 · C3 = [근거 발췌](맨 끝, 마지막 지시 바로 앞)
-  - 구획 순서: 회차 안 12항목이 같은 앞부분(지시문 → 읽는 사람 → 산불 기본 정보 → 없는 자료 → 원자료 표)을
-    공유하게 둔다(vLLM 접두 캐시). 항목마다 달라지는 구획은 그 뒤에 온다.
-  - 출력: 제안 개수는 정하지 않는다(json_schema 상한 MAX_PROPOSALS — 11/19 평가 P1: 「1 ~ 5개」 제한에 48세트 중
-    40세트가 꽉 차 대상이 많은 항목에서 빠뜨림). 다룰 주제 topic으로 묶던 것은 없앰(D2). evidence · quote 칸은 C2 · C3에만.
-- 11/19 평가 개선(결과 덱 7쪽): P2 시한이 다른 대상을 한 시한으로 합치지 않음(규칙 9) · P3 [없는 자료]로 판단 ·
-  제안을 만들지 않고 시각은 입력의 HH:MM으로(「5시간 뒤」로 바꿔 쓰지 않음, 규칙 2 · 4). 행정리: 엔진이 닿는 행정리를
-  「○○리(○○1리)」로 넘기므로(main #58 RE-R3 D2) 그 꼴 그대로 쓰고 입력에 없는 행정리 이름 · 인구를 만들지 않음(규칙 1).
-  C3 규칙층 구획의 지휘권자 줄에 RE-1(main #55)의 넘어가는 시간대를 함께 적음.
-- 출력 형식은 vLLM json_schema로 묶는다: order(고정값) · situation · status · judgment(빈 글 가능) · proposals.
-"""
+"""LLM 입력: 호출 1회 = 항목 하나 = 공통 지시문 + 조건별 입력 구획."""
 
 import json
 from typing import Any
 
 CATEGORIES = ["즉시", "대기", "협의", "요청"]
-MAX_PROPOSALS = 10  # 개수 제한이 아니라 폭주 막는 상한(지시문은 개수를 정하지 않음, 11/19 P1)
+MAX_PROPOSALS = 10  # 개수 제한이 아니라 폭주 막는 상한(지시문은 개수를 정하지 않음)
 MAX_EVIDENCE = 4
 CONDITIONS = ("C1", "C2", "C3")
 
-# 근거 규칙: 세 조건 지시문에서 다른 것은 이 한 줄뿐이다(재설계 5.2)
+# 근거 규칙: 세 조건 지시문에서 다른 것은 이 한 줄뿐이다
 EVIDENCE_RULE = {
     "C1": "무엇을 할지는 산불 대응에 관한 지식으로 정합니다(근거 문서는 주지 않습니다).",
     "C2": "조치와 기준은 [근거 발췌]에 적힌 것만 쓰고, 기관은 발췌나 입력 자료에 있는 것만 씁니다. 제안마다 그 발췌 ID(evidence)와 조치를 적은 원문 구절(quote)을 답니다.",
@@ -84,13 +63,13 @@ def system(condition: str = "C3") -> str:
     return SYSTEM_TEMPLATE.replace(RULE_MARK, EVIDENCE_RULE[condition])
 
 
-SYSTEM = system("C3")  # 제품(C3) 지시문 — 예전 이름을 쓰는 곳을 위해 남긴다
+SYSTEM = system("C3")  # 제품(C3) 지시문
 
 FACT_STEPS = ("situation", "status", "judgment")
 ORDER = "상황 → 상태 → 판단 → 제안"  # json_schema 첫 칸(고정값)
 STEP_NAMES = {"situation": "상황", "status": "상태", "judgment": "판단", "proposals": "제안"}
 
-# 항목 범위(보고서 틀): 이 항목이 다루는 것(검색 질의로도 쓴다)과 지킬 것. 할 일 · 매뉴얼 기준 · 담당을 넣지 않는다(재설계 표 7).
+# 항목 범위(보고서 틀): 이 항목이 다루는 것(검색 질의로도 쓴다)과 지킬 것. 할 일 · 매뉴얼 기준 · 담당을 넣지 않는다.
 # 「지킬 것」은 항목 범위(다른 항목이 다룸)와 보고서 꼴만 둔다. 자료가 없어 정할 수 없는 것은 MISSING_DATA로 옮겼다.
 ITEM_SCOPE = {
     "S1": (
@@ -116,7 +95,7 @@ ITEM_SCOPE = {
     "E6": ("유관기관 협조 요청", ""),
 }
 
-# 없는 자료(세 조건 공통 구획, 재설계 표 7 · 표 9): 입력에 없어 정할 수 없는 것. 매뉴얼 내용이 아니라 자료의 빈칸이다.
+# 없는 자료(세 조건 공통 구획): 입력에 없어 정할 수 없는 것. 매뉴얼 내용이 아니라 자료의 빈칸이다.
 MISSING_DATA = (
     "군사시설 위치",
     "중요 산림자원 위치",
@@ -144,7 +123,7 @@ def evidence_text(chunks: list[dict[str, Any]]) -> str:
     parts = []
     for c in chunks:
         where = f"{c.get('doc_name', '')} {c.get('section') or ''}".strip()
-        # 소제목별 검색(11/24 BLUF): 어느 소제목 질의로 찾았는지 붙인다(「검색: 시설 보호」)
+        # 소제목별 검색: 어느 소제목 질의로 찾았는지 붙인다(「검색: 시설 보호」)
         origin = f"검색: {c['part']}" if c.get("part") else c.get("origin", "")
         parts.append(f"■ {c['chunk_id']} ({c.get('label', '')} · {where} · {origin})\n{c['text']}")
     return "\n\n".join(parts)
@@ -210,8 +189,8 @@ def rule_parts(
     kinds: list[str] | None = None,
     product: bool = False,
 ) -> list[str]:
-    """C3 규칙층 구획: 판정 · 판정 값 문장 · 판단 계산 값 · 판정 자료(재설계 표 7).
-    product = 11/24 소제목 형식: 「판단」 문단을 「파악」으로 부르고, 판정 자료는 소제목별 [자세히 보기 자료]로 따로 넣는다."""
+    """C3 규칙층 구획: 판정 · 판정 값 문장 · 판단 계산 값 · 판정 자료.
+    product = 소제목 형식: 「판단」 문단을 「파악」으로 부르고, 판정 자료는 소제목별 [자세히 보기 자료]로 따로 넣는다."""
     if product:
         out = rule_parts(
             common, judgment | {"data": []}, situation_line, value_sentences, calc, kinds
@@ -283,7 +262,7 @@ def messages(
     raw_table: str = "",
     kinds: list[str] | None = None,
 ) -> list[dict[str, str]]:
-    """조건별 사용자 입력(재설계 표 7).
+    """조건별 사용자 입력.
     value_sentences = 판정 값 문장(situate.py), calc = 판단 계산 값(calc.py), kinds = 판정된 대상 종류 — 모두 C3만.
     raw_table = 원자료 표 글(C1 · C2만)."""
     sys_text = system(condition)
@@ -331,10 +310,9 @@ def schema(evidence_ids: list[str], with_evidence: bool = True) -> dict[str, Any
     return {
         "type": "object",
         "properties": {
-            # 첫 칸은 고정값: 자유 글이 첫 칸이면 EXAONE이 첫 글자로 「고」 · 줄바꿈을 내고 그 뒤를 지어냈다
-            # (회차 1 시험 「고장산 산불」 「고산불」 — 고정값 칸을 앞에 두니 6번 중 0번, 없으면 6번 중 6번)
+            # 첫 칸은 고정값: 자유 글이 첫 칸이면 EXAONE이 첫 글자로 「고」 · 줄바꿈을 내고 그 뒤를 지어낸다
             "order": {"type": "string", "enum": [ORDER]},
-            # 상황 → 상태 → 판단을 먼저 쓰게 한다(제안이 판단을 보고 나오게, 11/17)
+            # 상황 → 상태 → 판단을 먼저 쓰게 한다(제안이 판단을 보고 나오게)
             "situation": {"type": "string"},
             "status": {"type": "string"},
             "judgment": {"type": "string"},
@@ -356,8 +334,8 @@ def schema(evidence_ids: list[str], with_evidence: bool = True) -> dict[str, Any
 def retry_message(
     errors: list[str], proposals: list[dict[str, Any]], condition: str = "C3"
 ) -> dict[str, str]:
-    """다시 쓰기 지시(세 조건 같은 글, C1만 근거 발췌 구절을 뺀다 — 재설계 5.4).
-    11/18 eval1118: 걸린 것만 고치고 나머지는 그대로 두게 한다(회차 4 S3이 시각 하나 때문에 기지 이름 8개를 지움)."""
+    """다시 쓰기 지시(세 조건 같은 글, C1만 근거 발췌 구절을 뺀다).
+    걸린 것만 고치고 나머지는 그대로 두게 한다."""
     shown = "\n".join(f"- 제안 {i + 1}: {p.get('text')}" for i, p in enumerate(proposals))
     tail = (
         "입력에 없는 숫자 · 시각은 그 값(과 그 값에 붙은 말)만 빼거나 입력의 값으로 바꾸십시오.\n"
@@ -375,12 +353,12 @@ def retry_message(
     }
 
 
-# ══ 11/24 소제목 형식(BLUF, 제품 C3 전용) ══════════════════════════════════════════════
-# 「제안-프롬프트-개편-계획(20261124).md」 · 사용자 결정(11-24): 제품만(C1 · C2는 위 지시문 그대로), 소제목 · 자세히 보기는
+# ══ 소제목 형식(BLUF, 제품 C3 전용) ══════════════════════════════════════════════
+# 제품만(C1 · C2는 위 지시문 그대로). 소제목 · 자세히 보기는
 # LLM의 True/False, 소제목 숨김은 코드 먼저(agent/parts.py), 판단 근거 문장의 출처는 제안과 같은 검사,
 # 「판정 값: 」 「기준: 」 이름표는 LLM이 쓰고 화면에 낼 때만 지운다, 요청은 원래 항목 · S6 · E6 모두 제안 가능,
 # 다른 항목은 링크가 아니라 문장 속 「(S6)」로 말한다. 생성 순서 = 상황 → 상태 → 파악 → 소제목마다
-# 판단 근거 → 핵심 판단 근거 → 제안(사용자 인정). 화면 순서는 BLUF(제안 먼저).
+# 판단 근거 → 핵심 판단 근거 → 제안. 화면 순서는 BLUF(제안 먼저).
 
 ORDER_PARTS = "상황 → 상태 → 파악 → 소제목"  # json_schema 첫 칸(고정값)
 LABEL_VALUE = "판정 값:"  # 판단 근거 첫 문장 이름표(화면에서 지움)
@@ -487,7 +465,7 @@ def messages_parts(
     calc: list[str] | None = None,
     kinds: list[str] | None = None,
 ) -> list[dict[str, str]]:
-    """제품(C3) 소제목 형식 사용자 입력. 앞부분(지시문 → 읽는 사람 → 산불 기본 정보 → 없는 자료)은 예전과 같아 접두 캐시를 공유한다."""
+    """제품(C3) 소제목 형식 사용자 입력. 앞부분(지시문 → 읽는 사람 → 산불 기본 정보 → 없는 자료)은 기본 형식과 같아 접두 캐시를 공유한다."""
     iid = judgment["id"]
     scope, rule = ITEM_SCOPE.get(iid, ("", ""))
     head = f"이번 항목: {iid} {judgment.get('name', '')}"
@@ -506,7 +484,7 @@ def messages_parts(
             "[관련 항목의 일 — 다른 항목에서도 다루는 일입니다. 이 항목의 할 일과 함께 할 일이면 문장 속에 「(S6)」처럼 그 항목 번호를 붙여 말합니다]\n"
             + "\n".join(related)
         )
-    # 11/24 bluf-r4: E2 · E4가 E6 대신 「(S6)」을 씀 → 쓸 수 있는 번호를 적어 준다(검사도 이 번호만 받음)
+    # E2 · E4가 E6 대신 「(S6)」을 씀 → 쓸 수 있는 번호를 적어 준다(검사도 이 번호만 받음)
     out.append(
         "[쓸 수 있는 다른 항목 번호] "
         + (" · ".join(codes) if codes else "없음 — 이 항목에서는 다른 항목 번호를 쓰지 않습니다")

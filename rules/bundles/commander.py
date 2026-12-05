@@ -44,8 +44,8 @@ def _step(ctx: Context, p: int, c: Commander) -> dict[str, Any]:
 def commander_bundle(ctx: Context) -> dict[str, Any]:
     """`commander`: 읽는 사람 · 지금(현재 화선) · 곧(P5) 지휘권자와 이유 · 올라가는 구간.
 
-    인계할지 · 누가 인수할지는 LLM이 세 이름을 보고 정한다(11/7, `handover` 뺌).
-    `steps` = 지휘권자가 올라가는 구간과 시각(11/19 평가 R1). 「곧」만 넘기면 LLM이 「5시간 뒤
+    인계할지 · 누가 인수할지는 LLM이 세 이름을 보고 정한다(`handover` 뺌).
+    `steps` = 지휘권자가 올라가는 구간과 시각. 「곧」만 넘기면 LLM이 「5시간 뒤
     이관」으로 써서, 기준을 처음 넘는 구간의 시각 · 이유를 함께 넘긴다. 지금 = 곧이면 빈 목록.
     근거 청크 = p.72 + 이유에 면적이 있으면 대형산불 근거 + 걸친 지역이 있으면 법 제34조.
     """

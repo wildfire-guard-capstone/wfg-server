@@ -1,5 +1,5 @@
 """제안서 조회 DTO: PROP-01 버전 목록 · PROP-02/03 제안서 · PROP-04 직전 버전 비교
-(06 제안서 조회 API). 값은 영문 코드(명세 3.2 · 다른 API와 같음, 11/10) — 화면 글자는 프론트가."""
+(06 제안서 조회 API). 값은 영문 코드(명세 3.2 · 다른 API와 같음) — 화면 글자는 프론트가."""
 
 from typing import Any, Literal
 
@@ -40,11 +40,9 @@ class EvidenceOut(BaseModel):
 class SectionOut(BaseModel):
     title: str
     # paragraph · list · table(rows = 열 순서 배열) · note · failed — 06 PROP-02 블록 표
-    # 11/24 소제목 형식: fact · reason(핵심 판단 근거) · basis(판단 근거) · detail(자세히 보기)
+    # 소제목 형식: fact · reason(핵심 판단 근거) · basis(판단 근거) · detail(자세히 보기)
     blocks: list[dict[str, Any]]
-    kind: str | None = (
-        None  # 11/24 소제목 형식: facts(현황) · part(소제목) · notes(누락된 정보), 예전 꼴은 없음
-    )
+    kind: str | None = None  # 소제목 형식: facts(현황) · part(소제목) · notes(누락된 정보)
 
 
 class ProposalItemOut(BaseModel):

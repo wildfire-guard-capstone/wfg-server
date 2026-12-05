@@ -1,23 +1,4 @@
-"""ELMFIRE 예측: 화선 + 기상 입력으로 ELMFIRE를 돌려 P1 ~ P8을 만든다.
-
-기상은 여기서 받지 않는다. 예측 요청 때 서버가 출처(stations 실시간 · deck 시연)로 만든
-ElmfireWeatherInput(app.weather.elmfire_input)을 PredictionRequest.elmfire_weather로 넘긴다
-— 못 만들면 요청이 503 WEATHER_UNAVAILABLE. 이 예측은 출처를 모른다.
-
-흐름(DB에 아무것도 저장하지 않는다 — 저장은 services가 결과를 받아서 한다):
-  1. 입력 검사: 격자 5개 × 9밴드가 덱 기상 격자 크기인지, 발화점 9시간 모양
-  2. 실행 폴더에만 기상 래스터(wx_ws · wx_wd · wx_m1 · wx_m10 · wx_m100, 9밴드)를 쓰고
-     namelist의 WS_FILENAME … · HOUR_OF_YEAR를 바꾼다. 지형 · 연료는 덱 것을 그대로 링크한다
-  3. 시작 = 화선(면, phi) 또는 발화점(점). 시작 시각 = 기상 0시 뒤 (base_at − 0시)초
-  4. 도달시간 → P1 ~ P8 면(EPSG:5179, 구멍 메움, 누적) — spread.perimeter_run.ranges
-  5. 결과 기상 = 입력의 발화점 칸 9시간 — 규칙 엔진 · 제안서 · 프론트가 ELMFIRE와 같은
-     계산의 값을 쓴다
-
-덱 = ELMFIRE 입력 폴더(elmfire.data + inputs/*.tif, EPSG:5179). 지금은 의성 범위
-(x 1069200 ~ 1176600, y 1798200 ~ 1860600)라 그 밖의 화선은 ValueError로 거절한다.
-ELMFIRE · rasterio · scipy가 있는 곳(worker 이미지 · GPU 서버)에서 돈다. rasterio는 함수 안에서만
-불러 API 이미지에서도 이 파일을 불러올 수 있다.
-"""
+"""ELMFIRE 예측: 화선 + 기상 입력으로 ELMFIRE를 돌려 P1 ~ P8을 만든다."""
 
 import shutil
 import uuid

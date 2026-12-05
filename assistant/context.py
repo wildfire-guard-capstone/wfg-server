@@ -176,7 +176,7 @@ def situation_from_bundles(bundles: dict[str, Any]) -> dict[str, Any]:
 
 
 def from_round(round_dir: str | Path, villages: list[dict[str, Any]] | None = None) -> Context:
-    """의성 데모 회차 폴더(runs/<이름>/round_k: 02_rules/llm_input.json + 05_output/proposal.json)."""
+    """회차 결과 폴더(round_k: 02_rules/llm_input.json + 05_output/proposal.json)."""
     d = Path(round_dir)
     llm_input = _load(d / "02_rules" / "llm_input.json")
     written = _load(d / "05_output" / "proposal.json")

@@ -279,18 +279,7 @@ def run_prediction_operation(
     elmfire_weather: ElmfireWeatherInput | None = None,
     mode: str | None = None,
 ) -> None:
-    """PRED-01 작업 = 두 묶음.
-
-    1. 예측(SPREAD) → 위험도(RISK) → 규칙 엔진의 대응단계(RULES) → 재검사 · 저장(COMMIT).
-       여기서 예측 작업은 성공으로 끝나고 화면은 지도 · 위험도 · 단계를 바로 보인다
-    2. 제안서 만들기(run_proposal_operation) — 새 작업(result.proposal_operation_id). 실패해도
-       예측은 남고, 그 예측으로 다시 만든다(PROP-05)
-
-    기상(weather · ELMFIRE면 elmfire_weather)은 예측 요청 때 받아 넘긴다(못 받으면 요청이 503
-    WEATHER_UNAVAILABLE — 작업은 시작하지 않음). mode(LIVE · DEMO_ELMFIRE · 없음 = 서버 기본)로
-    예측을 고르고, 성공하면 result에 쓴 모드 · 예측 이름을 남긴다.
-    1에서 실패하면 예측을 남기지 않고(직전 예측 · 제안서가 최신) PREDICTION_FAILED만 기록한다.
-    """
+    """PRED-01 작업 = 두 묶음."""
     operations.update(op, status="RUNNING", stage="SPREAD")
     with session_factory() as db:
         try:

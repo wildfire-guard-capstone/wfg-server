@@ -1,22 +1,4 @@
-"""마을(법정리): 범위에 걸친 리를 찾아 처음 닿는 P를 붙인다(R-02 · R-04 · R-05).
-
-11/20 사용자 결정(D1 다시 정함): 「행정리에 불이 닿는 경우에 해당 행정리 전원 대피
-대상임. 경계 걸침의 경우에는 대피 대상으로 간주.」
-- 리 경계가 P8과 겹치면 대피 대상이다(「경계만 걸침」도 대상). 판정 P = **리 경계가 처음 닿는 P**.
-  리 안 주택이 처음 닿는 P(`houses_by_p`)는 참고로만 남긴다
-- 행정리(이장 단위)는 법정리 아래에 붙인다. 마을 구역이 있으면 **구역에 불이 처음 닿는 P**를 센다 —
-  그 행정리 주민 전원이 대피 대상. 구역은 회관을 다 찾은 법정리에만 있다
-  (11/25에 아래로 좁힘)
-- `EdgeOnly`(11/19 밤판: 경계만 걸치고 8시간 안 주택이 없는 리를 대상에서 뺌)는 이제 만들지 않는다
-  (빈 목록 — 묶음 · 항목의 「경계만 걸침」 칸은 비어 있게 된다)
-
-11/25 사용자 결정: 불이 멀리 있는데 리가 같다고 리 전체를 대피시키지 않는다.
-- 대상 리는 리 경계로 뽑고(11/20), 그 안에서 **불에 가까운 행정리**(`near_p`)만 남긴다.
-  남는 행정리가 없으면 그 리는 대상이 아니다. 구역을 모르는 행정리가 있는 리는 리 전체를 그대로 둔다
-- 판정 P = 남은 행정리 가운데 가장 이른 P. 불이 닿지 않으면(`touched` 거짓) 「○○까지 접근」이다
-- 인원 = 리 인구 × 남은 행정리의 집 수 비율(추정, 행정리 인구 자료 없음)
-- 구간(이미 닿음 · 위험구역 · 잠재 위험구역)은 변환 층의 `zone_of`가 P 번호로 정한다(J1, p.75)
-"""
+"""마을(법정리): 범위에 걸친 리를 찾아 처음 닿는 P를 붙인다(R-02 · R-04 · R-05)."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
@@ -28,8 +10,8 @@ from shapely.geometry.base import BaseGeometry
 from rules.core.facility import Points
 from rules.core.reach import MAX_P, first_p
 
-NEAR_M = 1000.0  # 8시간 뒤 불(P8)에서 이 거리 안 = 잠재 위험구역(11/25 사용자 결정, 근거 등급 D)
-CLOSE_M = 500.0  # 5시간 뒤 불(P5)에서 이 거리 안 = 위험구역(11/25, 근거 등급 D)
+NEAR_M = 1000.0  # 8시간 뒤 불(P8)에서 이 거리 안 = 잠재 위험구역(근거 등급 D)
+CLOSE_M = 500.0  # 5시간 뒤 불(P5)에서 이 거리 안 = 위험구역(근거 등급 D)
 P5 = 5
 
 
@@ -90,7 +72,7 @@ def near_p(target: BaseGeometry, ranges: Sequence[BaseGeometry]) -> tuple[int | 
 
 @dataclass(frozen=True)
 class AdminReached:
-    """행정리 하나: 불에 가까운 정도(`near_p`, 11/25). 구역이 없으면 p = None · houses = 0."""
+    """행정리 하나: 불에 가까운 정도(`near_p`). 구역이 없으면 p = None · houses = 0."""
 
     admin: AdminVillage
     p: int | None  # 불에서 멀거나(1 km 밖) 구역이 없으면 None
@@ -101,7 +83,7 @@ class AdminReached:
 @dataclass(frozen=True)
 class Reached:
     village: Village
-    p: int  # 판정에 쓰는 P: 불에 가까운 행정리의 P(11/25). 행정리 구역을 모르면 리 경계 P
+    p: int  # 판정에 쓰는 P: 불에 가까운 행정리의 P. 행정리 구역을 모르면 리 경계 P
     boundary_p: int  # 리 경계가 처음 닿는 P
     houses: int  # 리 안 주택 수(0이면 `p` = 경계 P)
     houses_by_p: tuple[int, ...] = ()  # i번째 = Pi 안에 든 리 주택 수(누적)
@@ -148,7 +130,7 @@ class Reached:
     def unit_p(self, point: BaseGeometry) -> tuple[int | None, AdminReached | None]:
         """점(대피소)이 든 대피 단위의 P. None = 대피 대상 마을이 아님.
 
-        1. 행정리로 나눠 볼 수 있으면 가장 가까운 행정리(구역 안이면 그 구역, 11/25)의 P
+        1. 행정리로 나눠 볼 수 있으면 가장 가까운 행정리(구역 안이면 그 구역)의 P
         2. 아니면 리의 P
         """
         if self.zoned:  # 1
@@ -203,7 +185,7 @@ def reached_villages(
     1. 리 경계가 처음 닿는 P를 찾는다(R-04). P8과도 안 겹치면 뺀다
     2. 리 안 주택이 Pi마다 몇 동 드는지 센다(참고 — 시설피해 · 보고용)
     3. 행정리를 붙인다: 구역이 있으면 `near_p` · 구역 주택 수
-    4. 행정리 구역을 모두 알면 가장 이른 행정리의 P로 판정하고, 가까운 행정리가 없으면 뺀다(11/25).
+    4. 행정리 구역을 모두 알면 가장 이른 행정리의 P로 판정하고, 가까운 행정리가 없으면 뺀다.
        구역을 모르면 리 경계 P로 판정한다
     5. 닿는 순(같은 P면 실제로 닿는 곳 먼저), 같으면 이름 순으로 놓는다
     """

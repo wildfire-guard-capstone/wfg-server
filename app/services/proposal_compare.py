@@ -1,15 +1,5 @@
 """「변경」 판단 — PROP-01 changed_count · PROP-02 change_type · PROP-04 · 저장 이벤트가 같이 쓴다
 (06 제안서 조회 API 「변경」 판단).
-
-같은 항목 코드끼리(값은 영문 코드 — 명세 3.2, 11/10):
-  CHANGED 변경 : 판정 한 줄 · 구분 · 다룬 주제 · 목록/표/※ 줄 · 문단 상황 문장 중 하나라도 다름
-  NEW · REMOVED 신규 · 빠짐 : 앞 버전에 없음 / 이번에 없음(해당 없음)
-  WORDING_ONLY 표현만 : 위가 모두 같고 LLM 할 일 문장 · 상황 · 상태 · 판단(fact 블록)만 다름
-                      → 「변경」 아님. 단 규칙 엔진 값(facts)이 다르면 변경(11/25: 「대피명령」처럼
-                      판정 한 줄에는 안 나오는 정정)
-  SAME 같음 : 다 같음
-DB 없이 proposal_items 행(또는 같은 칸을 가진 객체)만 받는다.
-11/17 네 단계: 상황 · 상태 · 판단은 LLM이 쓰는 fact 블록이 되어 문단 상황 문장(코드)은 비어 있다.
 """
 
 import json
@@ -25,8 +15,8 @@ from rules.items.requests import ROW_KEYS
 ITEM_NAMES = {m.ID: m.NAME for m in (s1, s2, s3, s4, s5, s6, e1, e2, e3, e4, e5, e6)}
 CODES = list(ITEM_NAMES)  # S1 → S6, E1 → E6
 CHANGED = ("CHANGED", "NEW", "REMOVED")  # 「바뀐 항목」으로 세는 것
-# 요청 표(S6 · E6) 줄을 칸으로 펼치는 순서 = 표 머리(HEAD) 순서. 11/19 표가 바뀐 뒤 옛 키
-# (ask · basis)가 남아 칸이 null · 어긋나 화면이 제안서 전체를 거부했다(QA 11/23)
+# 요청 표(S6 · E6) 줄을 칸으로 펼치는 순서 = 표 머리(HEAD) 순서. 표가 바뀐 뒤 옛 키
+# (ask · basis)가 남아 칸이 null · 어긋나 화면이 제안서 전체를 거부했다
 TABLE_KEYS = ROW_KEYS
 # 「직전 버전 대비」 표기(S1 판정 · 상황 문장, E5 판정): 값이 아니라 비교 기준이 옮겨 간 것
 # → 비교할 때만 지운다
@@ -54,12 +44,12 @@ def paragraphs(sections: Sections) -> list[dict[str, Any]]:
 
 
 def facts(sections: Sections) -> list[dict[str, Any]]:
-    """상황 · 상태 · 판단 블록(11/17 네 단계 — LLM이 쓴 글이라 표현만 바뀐 것으로 본다)."""
+    """상황 · 상태 · 판단 블록(LLM이 쓴 글이라 표현만 바뀐 것으로 본다)."""
     return [b for s in sections for b in s.get("blocks", []) if b.get("type") == "fact"]
 
 
 def llm_texts(sections: Sections) -> list[str]:
-    """11/24 소제목 형식의 핵심 판단 근거(reason) · 판단 근거(basis) 문장."""
+    """소제목 형식의 핵심 판단 근거(reason) · 판단 근거(basis) 문장."""
     out = []
     for s in sections:
         for b in s.get("blocks", []):
@@ -76,7 +66,7 @@ def table_row(row: dict[str, Any]) -> list[Any]:
 
 def rows_of(sections: Sections) -> list[str]:
     """목록 · 표 · ※ 줄을 글 한 줄씩(굵게 표기 뺌).
-    제안 문단에 붙은 자세한 자료(details, 11/18)도 센다."""
+    제안 문단에 붙은 자세한 자료(details)도 센다."""
     out = []
     for s in sections:
         blocks = [
@@ -87,7 +77,7 @@ def rows_of(sections: Sections) -> list[str]:
                 *(b.get("details") or [] if b.get("type") == "paragraph" else []),
                 *(
                     b.get("blocks") or [] if b.get("type") == "detail" else []
-                ),  # 11/24 소제목의 자세히 보기
+                ),  # 소제목의 자세히 보기
             ]
         ]
         for b in blocks:
@@ -154,7 +144,7 @@ def change_of(before: Item | None, after: Item | None) -> str | None:
     bodies = [
         [p.get("body") for p in paragraphs(i.sections)]
         + [f.get("text") for f in facts(i.sections)]
-        + llm_texts(i.sections)  # 11/24 핵심 판단 근거 · 판단 근거도 LLM 글(표현만 바뀐 것)
+        + llm_texts(i.sections)  # 핵심 판단 근거 · 판단 근거도 LLM 글(표현만 바뀐 것)
         for i in (before, after)
     ]
     if bodies[0] == bodies[1]:

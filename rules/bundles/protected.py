@@ -1,7 +1,7 @@
-"""`protected` 묶음: 8시간 안 송전선 · 변전소 · 전통사찰 · 국가유산(R-03 · R-04, 11/7 확정).
+"""`protected` 묶음: 8시간 안 송전선 · 변전소 · 전통사찰 · 국가유산(R-03 · R-04).
 
 사람이 없는 대상이라 마을 단계가 아니라 **자기 위치가 처음 닿는 P**를 쓴다. 어느 기관에
-무엇을 요청할지는 LLM이 근거 청크(p.79 · p.95)로 쓴다(11/7 — S2는 기관을 넘기지 않음).
+무엇을 요청할지는 LLM이 근거 청크(p.79 · p.95)로 쓴다(S2는 기관을 넘기지 않음).
 문화유산 점에는 가장 가까운 경찰서 이름을 사실로 붙인다(S6 · E6 표가 씀).
 """
 
@@ -16,9 +16,7 @@ from rules.core.convert import round1
 from rules.core.places import Place, PowerLine
 from rules.core.reach import first_p
 
-EXCLUDED_SUBSTATION = (
-    "태양광",
-)  # 국가기간산업시설로 보기 어려움(11/5, 의성 발전소 12곳이 모두 태양광)
+EXCLUDED_SUBSTATION = ("태양광",)  # 국가기간산업시설로 보기 어려움(의성 발전소 12곳이 모두 태양광)
 UNKNOWN_FIXED = [
     {"field": "군사시설", "reason": "위치 정보 없음"},
     {"field": "중요 산림자원", "reason": "위치 정보 없음"},
@@ -41,7 +39,7 @@ def _touched(ctx: Context, part: BaseGeometry) -> set[str]:
 
 
 def _power(ctx: Context, line: PowerLine, p: int) -> dict[str, Any]:
-    """송전선 한 줄(11/7 송전선 규칙).
+    """송전선 한 줄.
 
     1. 5시간 안 부분 · 8시간 안 부분 길이(km)
     2. 이름 = 「{전압} kV 송전선 {끝 리}~{끝 리} 구간」. 끝 리 = 걸린 부분의 가장 바깥 두 끝점이

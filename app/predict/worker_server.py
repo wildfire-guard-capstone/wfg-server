@@ -1,19 +1,4 @@
-"""ELMFIRE worker의 받는 곳(구조 B) — API가 만든 기상 입력으로 ELMFIRE를 돌려 P1 ~ P8을 돌려준다.
-
-EC2: worker 컨테이너(ELMFIRE · rasterio · 덱)에서 `python -m app.predict.worker_server`로 띄운다.
-API(app.predict.elmfire_remote)가 같은 Docker 네트워크 안에서만 부른다(포트를 밖에 열지 않는다).
-
-  GET  /health → {"ok": true, "busy": false}
-  POST /run    → 몸통 = 예측 요청(npz, app.predict.elmfire_wire) → {"slices": P1 ~ P8, "meta"}
-                 오류: 422 PREDICTION_INVALID(입력 · 화선 문제) · 504 ELMFIRE_TIMEOUT ·
-                       500 ELMFIRE_FAILED
-
-한 번에 1회씩 돌린다(메모리 약 1.1 GB) — 뒤 요청은 앞 실행이 끝날 때까지 기다린다.
-표준 라이브러리 HTTP 서버라 worker 이미지에 패키지를 더하지 않는다.
-설정(환경 변수): PREDICTOR_DECK(기본 /deck) · ELMFIRE_BIN(기본 elmfire_1.1) ·
-PREDICTOR_WORK_DIR(실행 폴더, 기본 /tmp/runs) · ELMFIRE_TIMEOUT_S(기본 300) ·
-ELMFIRE_ADJ(확산속도 배율, 기본 1.25 — app.predict.adj) · WORKER_PORT(기본 8100).
-"""
+"""ELMFIRE worker의 받는 곳(구조 B) — API가 만든 기상 입력으로 ELMFIRE를 돌려 P1 ~ P8을 돌려준다."""
 
 import json
 import logging

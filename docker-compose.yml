@@ -10,7 +10,7 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
 
-  # ELMFIRE + spread worker. Linux/amd64 only (emulated on Apple Silicon).
+  # ELMFIRE worker (linux/amd64)
   worker:
     profiles: ["worker"]
     platform: linux/amd64
@@ -21,7 +21,6 @@ services:
     volumes:
       - ./data:/app/data
       - ./runs:/app/runs
-      - ./cases:/app/cases
     stdin_open: true
     tty: true
 

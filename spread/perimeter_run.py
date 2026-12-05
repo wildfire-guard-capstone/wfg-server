@@ -56,7 +56,7 @@ class Deck:
             return r.profile.copy(), r.read(1).astype("float32")
 
 
-# ── namelist ─────────────────────────────────────────────────────────────
+# namelist
 
 
 def _set(text: str, key: str, value: str) -> str:
@@ -106,7 +106,7 @@ def edit_namelist(
     return re.sub(r"^\s*NUM_IGNITIONS\s*=.*$", block, text, count=1, flags=re.M)
 
 
-# ── rasters ──────────────────────────────────────────────────────────────
+# rasters
 
 
 def rasterize(geom: BaseGeometry, profile: dict) -> np.ndarray:
@@ -150,7 +150,7 @@ def polygonize(mask: np.ndarray, transform, simplify_m: float = 10.0) -> BaseGeo
     return out.simplify(simplify_m, preserve_topology=True) if simplify_m else out
 
 
-# ── run ──────────────────────────────────────────────────────────────────
+# run
 
 
 def run(
@@ -268,7 +268,7 @@ def ranges(res: RunResult, start: BaseGeometry, hours: int = 8) -> list[BaseGeom
     return out
 
 
-# ── 매끈한 범위: 도착시간 등고선 모양 + 칸 면적 ──────────────────────────────
+# 매끈한 범위: 도착시간 등고선 모양 + 칸 면적
 
 
 def _contour_segments(z: np.ndarray, level: float) -> list[tuple]:
@@ -361,7 +361,7 @@ def smooth_range(res: RunResult, t_s: float, simplify_m: float = 3.0) -> BaseGeo
     return shape_.buffer(hi, quad_segs=2)
 
 
-# ── calibration (회차마다 직전 구간) ─────────────────────
+# calibration (회차마다 직전 구간)
 
 
 @dataclass

@@ -55,7 +55,7 @@ def josa(word: str, with_b: str, without_b: str) -> str:
     return word + (with_b if _batchim(word) else without_b)
 
 
-# ── S1 ─────────────────────────────────────────────────────────────
+# S1
 
 
 def _criteria(st: dict[str, Any]) -> list[tuple[str, str]]:
@@ -161,7 +161,7 @@ def s1_commander(f: dict[str, Any]) -> str | None:
     return out
 
 
-# ── S3 ─────────────────────────────────────────────────────────────
+# S3
 
 
 def _by(group: dict[str, Any]) -> str:
@@ -227,7 +227,7 @@ def s3_scope_p5(f: dict[str, Any]) -> str | None:
     return f"5시간 뒤 {josa(stage_label(s['stage']), '이', '가')} 되면 동원 범위가 {josa(body, '으로', '로')} 넓어집니다."
 
 
-# ── S2 ─────────────────────────────────────────────────────────────
+# S2
 
 
 def s2_houses(f: dict[str, Any]) -> str | None:

@@ -163,7 +163,7 @@ def list_bases(
     return ok(request, Page(items=out, next_cursor=next_cursor, has_more=has_more))
 
 
-# ── 전산 관리자: 자원 · 기지 관리 ───────────────────────────────────────
+# 전산 관리자: 자원 · 기지 관리
 
 
 def _log(db: Session, admin: User, action: str, op: str, **details) -> None:

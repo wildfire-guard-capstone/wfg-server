@@ -50,7 +50,7 @@ class ToolResult:
     note: str = ""  # 도구가 할 말(예: 예측 전이라 값 없음)
 
 
-# ── 표기 ───────────────────────────────────────────────────────────
+# 표기
 
 _DIGIT_BATCHIM = set("013678")
 
@@ -170,7 +170,7 @@ def _no_proposal(name: str, title: str) -> ToolResult:
     return ToolResult(name, title, facts=[NO_PROPOSAL])
 
 
-# ── 도구 ───────────────────────────────────────────────────────────
+# 도구
 
 
 class ToolBox:

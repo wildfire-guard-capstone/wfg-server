@@ -244,7 +244,7 @@ def merge(
     return out
 
 
-# ── 재료 모으기 ──────────────────────────────────────────────────────
+# 재료 모으기
 
 
 @dataclass
@@ -286,7 +286,7 @@ def gather(box: ToolBox, plan: Plan) -> Sources:
     return Sources(results, facts, list(uniq.values())[:MAX_CHUNKS], hits)
 
 
-# ── 답 쓰기 ─────────────────────────────────────────────────────────
+# 답 쓰기
 
 
 def write_llm(

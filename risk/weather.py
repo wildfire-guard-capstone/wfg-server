@@ -102,7 +102,7 @@ def summarize_once(key: str, f: Field, geom: BaseGeometry, wc=None) -> Summary:
     return Summary(g, v, (0,), [(0, v, g)])
 
 
-# ── 연료 수분(1시간 고사연료) ── ELMFIRE 입력 step5_weather.py와 같은 식(m1 격자가 없을 때)
+# 연료 수분(1시간 고사연료): ELMFIRE 입력 step5_weather.py와 같은 식(m1 격자가 없을 때)
 
 
 def emc_simard(temp_c: float, rh_pct: float) -> float:

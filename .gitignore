@@ -12,11 +12,10 @@ build/
 # Env / secrets
 .env
 
-# Local data and outputs — never commit (AI Hub data, rasters, run outputs)
+# Local data and outputs
 /data/
 /runs/
 /results/
-/cases/
 *.tif
 *.tiff
 *.bil

@@ -195,7 +195,7 @@ def check_answer(
     return good, errs
 
 
-# ── 답하지 못한 것(insufficient) 거르기 ─────────────────────────────
+# 답하지 못한 것(insufficient) 거르기
 
 PARTICLE = re.compile(
     r"(?:은|는|이|가|을|를|에|에서|에게|의|도|로|으로|와|과|랑|까지|부터|만|요|야|나요|해|해요)$"

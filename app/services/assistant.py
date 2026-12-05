@@ -44,7 +44,7 @@ TOKEN_PURPOSE = "correction-preview"
 SessionFactory = Callable[[], AbstractContextManager[Session]]
 
 
-# ── Context ─────────────────────────────────────────────────────────
+# Context
 
 
 def version_of(p: Proposal) -> str:
@@ -127,7 +127,7 @@ def make_assistant(ctx: Context) -> Assistant:
     return Assistant(ctx, llm, evidence)
 
 
-# ── 확인 토큰 ────────────────────────────────────────────────────────
+# 확인 토큰
 
 
 def issue_token(
@@ -175,7 +175,7 @@ def read_token(token: str, *, user_id: int, incident_id: int) -> dict[str, Any]:
     return claims
 
 
-# ── 질문 · 정정 입력(AI-01) ───────────────────────────────────────────
+# 질문 · 정정 입력(AI-01)
 
 
 def citation_out(qa_id: int, c: dict[str, Any]) -> dict[str, Any]:
@@ -297,7 +297,7 @@ def ask(
     return {"type": "ANSWER", "message": qa_out(row)}
 
 
-# ── 정정 확인(COR-01) ─────────────────────────────────────────────────
+# 정정 확인(COR-01)
 
 
 def _current(situation: dict[str, Any], ch: dict[str, Any]) -> Any:
@@ -411,7 +411,7 @@ def correction_out(row: SituationCorrection) -> dict[str, Any]:
     }
 
 
-# ── 제안서 다시 만들기(정정 뒤 · PROP-05) ───────────────────────────────
+# 제안서 다시 만들기(정정 뒤 · PROP-05)
 
 
 def proposal_missing(db: Session, incident_id: int, prediction_id: int) -> bool:

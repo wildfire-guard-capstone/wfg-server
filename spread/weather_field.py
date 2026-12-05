@@ -149,7 +149,7 @@ def _spin_up(obs: Hourly, t0: datetime, emc0: float) -> dict[str, float]:
     return out
 
 
-# ── 보간 ────────────────────────────────────────────────────────────────────
+# 보간
 
 
 def grid_centres(profile: Mapping) -> tuple[np.ndarray, np.ndarray]:

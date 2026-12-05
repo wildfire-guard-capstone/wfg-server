@@ -85,7 +85,7 @@ class Part:
         return self.title == UNTITLED
 
 
-# ── 규칙 엔진 섹션 ─────────────────────────────────────────────────────────
+# 규칙 엔진 섹션
 _NUM = re.compile(r"^\s*(\d+)\s*\.")
 
 
@@ -122,7 +122,7 @@ def notes_of(item: dict[str, Any]) -> list[dict[str, Any]]:
     ]
 
 
-# ── 요청 표(S6 · E6) ──────────────────────────────────────────────────────
+# 요청 표(S6 · E6)
 def request_rows(item: dict[str, Any] | None) -> list[dict[str, Any]]:
     if not item:
         return []
@@ -162,7 +162,7 @@ def _agencies(rows: list[dict[str, Any]]) -> list[str]:
     return [w for w in dict.fromkeys(out) if w]
 
 
-# ── 판정 값으로 만드는 표 ──────────────────────────────────────────────────
+# 판정 값으로 만드는 표
 def _hm(at: str) -> str:
     m = re.search(r"(\d{1,2}):(\d{2})", at or "")
     return f"{int(m.group(1)):02d}:{m.group(2)}" if m else ""
@@ -333,7 +333,7 @@ def alert_log(item: dict[str, Any]) -> list[dict[str, Any]]:
     return [{"type": "list", "caption": "문자 이력", "rows": rows}] if rows else []
 
 
-# ── 항목 → 소제목 ─────────────────────────────────────────────────────────
+# 항목 → 소제목
 def _detail(
     iid: str,
     title: str,

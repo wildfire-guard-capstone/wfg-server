@@ -1,4 +1,4 @@
-# Never send secrets, local data or run outputs to an image build.
+# Secrets, local data and outputs
 .env
 .env.*
 !.env.example
@@ -10,4 +10,3 @@
 data
 runs
 results
-cases

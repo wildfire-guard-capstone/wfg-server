@@ -119,7 +119,7 @@ class FactorGrade:
     value_at: datetime | None
 
 
-# ── 입력 모으기 ──
+# 입력 모으기
 def forecast_inputs(weather: dict[str, Any]) -> dict[str, dict[int, float | None]]:
     """예측 기상(0시부터 9개 시각) → risk 입력(변수 → 0시 뒤 몇 시간 → 값).
     강수량은 1 ~ 5시간 뒤 각 시각의 1시간 강수(risk.weather.RAIN_HOURS)."""
@@ -275,7 +275,7 @@ def build_inputs(session: Session, prediction: Prediction) -> tuple[calc.RiskInp
     return inputs, grid_reason
 
 
-# ── 결과 → 명세 모양 ──
+# 결과 → 명세 모양
 def _missing_reason(key: str, grid_reason: str | None) -> str:
     if key in STATIC_KEYS:
         return grid_reason or OUT_OF_GRID

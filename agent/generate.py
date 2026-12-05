@@ -551,7 +551,7 @@ class Agent:
             )
         return [r[0] for r in res], [r[1] for r in res]
 
-    # ── 소제목 형식(BLUF, 제품 C3) ─────────────────────────────────
+    # 소제목 형식(BLUF)
     def prepare_parts(
         self,
         common: dict,

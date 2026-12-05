@@ -1,5 +1,4 @@
-# API server: FastAPI + DB(models) + rules engine + risk (risk/) + proposal agent (agent/) + AI assistant (assistant/).
-# ELMFIRE runs in the separate worker image (docker/worker); the API only builds the weather input.
+# API server. ELMFIRE runs in the worker image (docker/worker).
 # Build from the repo root: docker build -f docker/api/Dockerfile -t wfg-api .
 FROM python:3.12-slim
 
@@ -13,11 +12,11 @@ ENV UV_COMPILE_BYTECODE=1 \
 
 WORKDIR /app
 
-# rasterio wheel(ELMFIRE 기상 입력 — 덱 기상 격자 읽기)이 시스템의 libexpat을 쓴다(slim에는 없음)
+# rasterio wheel needs libexpat (not in slim)
 RUN apt-get update && apt-get install -y --no-install-recommends libexpat1 \
     && rm -rf /var/lib/apt/lists/*
 
-# Dependencies first (cached unless pyproject/uv.lock change). Versions come from uv.lock.
+# Dependencies first (cached layer)
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 

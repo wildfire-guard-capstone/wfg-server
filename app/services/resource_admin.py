@@ -26,7 +26,7 @@ def _invalid(field: str, reason: str) -> ApiError:
     )
 
 
-# ── 자원 ────────────────────────────────────────────────────────────
+# 자원
 
 
 def get_resource(session: Session, resource_id: int) -> Resource:
@@ -119,7 +119,7 @@ def delete_resource(session: Session, resource: Resource) -> None:
     session.flush()
 
 
-# ── 기지 ────────────────────────────────────────────────────────────
+# 기지
 
 
 def get_base(session: Session, base_id: int) -> ResourceBase:

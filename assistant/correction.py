@@ -35,7 +35,7 @@ NOT_ALLOWED_REASON = {
     "no_count": "투입 수를 읽지 못했습니다. 「헬기 2대 추가」처럼 수를 넣어 다시 입력해 주십시오.",
 }
 
-# ── 수 읽기 ────────────────────────────────────────────────────────
+# 수 읽기
 
 KOR_UNITS = {
     "한": 1, "하나": 1, "두": 2, "둘": 2, "세": 3, "셋": 3, "석": 3, "네": 4, "넷": 4,
@@ -75,7 +75,7 @@ def counts_in(text: str) -> set[int]:
     return out
 
 
-# ── 해석 결과 ───────────────────────────────────────────────────────
+# 해석 결과
 
 
 @dataclass
@@ -99,7 +99,7 @@ class Parsed:
     source: str = "rules"  # rules · llm
 
 
-# ── 규칙 해석 ───────────────────────────────────────────────────────
+# 규칙 해석
 
 GROUP_WORDS = {
     "helicopter": r"헬기|헬리콥터|헬리",
@@ -309,7 +309,7 @@ def parse_rules(text: str) -> Parsed:
     return out
 
 
-# ── LLM 해석 ────────────────────────────────────────────────────────
+# LLM 해석
 
 
 def parse_llm(llm: Any, ctx: Context, text: str, trace: dict | None = None) -> Parsed:
@@ -365,7 +365,7 @@ def parse_llm(llm: Any, ctx: Context, text: str, trace: dict | None = None) -> P
     return out
 
 
-# ── 검사 · 변경안 ───────────────────────────────────────────────────
+# 검사 · 변경안
 
 
 class CorrectionError(Exception):

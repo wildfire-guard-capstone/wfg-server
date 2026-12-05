@@ -1,7 +1,7 @@
 """에이전트 작성기: 규칙 엔진 결과 → 근거 검색(RAG) → EXAONE 제안 → 검사 → 조립(agent/generate.py).
 
-LLM(vLLM) · 근거 서버는 GPU 서버에 있다. API 서버에서는 터널 주소(설정 LLM_URL · EVIDENCE_URL)로
-부른다. 지명 목록은 DB에서 받는다.
+LLM(vLLM) · 근거 서버는 별도 서버에 있고, 설정 LLM_URL · EVIDENCE_URL 주소로 부른다.
+지명 목록은 DB에서 받는다.
 
 직전 제안서(prev)를 받으면 LLM에 보낼 입력이 그대로인 항목은 그 제안을 그대로 쓴다(state = reused).
 상황 정정 뒤에만 넘긴다 — 값이 안 바뀐 항목까지 새로 쓰면 LLM 문장이 달라져 모두 「변경」이 된다.
@@ -19,7 +19,7 @@ CALL_FAILED = "LLM 호출 실패"  # agent.generate가 남기는 시도 오류�
 
 
 class WriterUnavailable(RuntimeError):
-    """LLM에 한 번도 닿지 못했다(터널 끊김 · vLLM 꺼짐).
+    """LLM에 한 번도 닿지 못했다(연결 끊김 · vLLM 꺼짐).
     빈 제안서를 저장하지 않게 작업을 실패시킨다."""
 
 

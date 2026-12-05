@@ -1,7 +1,7 @@
 """바깥 서비스 두 개: 근거 검색 서버(rag-pipeline serve_evidence.py)와
 LLM(vLLM OpenAI 호환, EXAONE).
 
-둘 다 GPU 서버 127.0.0.1에서만 열린다. 표준 라이브러리(urllib)만 쓴다.
+둘 다 HTTP로 부르며 표준 라이브러리(urllib)만 쓴다.
 """
 
 import json

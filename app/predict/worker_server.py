@@ -1,4 +1,4 @@
-"""ELMFIRE worker의 받는 곳(구조 B) — API가 만든 기상 입력으로 ELMFIRE를 돌려 P1 ~ P8을 돌려준다."""
+"""ELMFIRE worker의 받는 곳 — API가 만든 기상 입력으로 ELMFIRE를 돌려 P1 ~ P8을 돌려준다."""
 
 import json
 import logging

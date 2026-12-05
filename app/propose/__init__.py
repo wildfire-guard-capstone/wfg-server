@@ -2,7 +2,7 @@
 
 새 작성기는 이 폴더에 파일 하나를 만들고(base.ProposalWriter 약속을 지킴)
 아래 WRITERS에 이름을 더한다.
-지금: agent(에이전트 — GPU 서버의 EXAONE · 근거 검색, 터널 주소로 부름).
+지금: agent(에이전트 — EXAONE · 근거 검색 서버를 HTTP로 부름).
 """
 
 from typing import Any

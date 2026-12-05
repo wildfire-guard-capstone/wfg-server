@@ -156,8 +156,8 @@ MODE_SOURCES = {"LIVE": "stations", "DEMO_ELMFIRE": "deck"}
 
 
 def elmfire_predictor_from_settings() -> Predictor:
-    """ELMFIRE 예측. 구조 B(EC2): ELMFIRE_WORKER_URL이 있으면 worker 컨테이너로 보내고,
-    없으면 같은 프로세스에서 돌린다(GPU 서버 — PREDICTOR_DECK · ELMFIRE_BIN)."""
+    """ELMFIRE 예측. ELMFIRE_WORKER_URL이 있으면 worker 컨테이너로 보내고,
+    없으면 같은 프로세스에서 돌린다(PREDICTOR_DECK · ELMFIRE_BIN)."""
     s = get_settings()
     if s.elmfire_worker_url:
         from app.predict.elmfire_remote import ElmfireWorker
@@ -189,7 +189,7 @@ def predictor_from_settings(mode: str | None = None) -> Predictor:
 
 def writer_from_settings() -> ProposalWriter:
     """설정(PROPOSAL_WRITER)으로 제안 작성기를 고른다 — 제안 작성기를 갈아 끼우는 자리.
-    agent는 GPU 서버의 vLLM(LLM_URL) · 근거 서버(EVIDENCE_URL)를 부른다."""
+    agent는 vLLM(LLM_URL) · 근거 서버(EVIDENCE_URL)를 부른다."""
     s = get_settings()
     if s.proposal_writer != "agent":
         return get_writer(s.proposal_writer)

@@ -1,4 +1,4 @@
-"""ELMFIRE를 worker 컨테이너에서 돌리는 예측(구조 B) — PREDICTOR=elmfire + ELMFIRE_WORKER_URL.
+"""ELMFIRE를 worker 컨테이너에서 돌리는 예측 — PREDICTOR=elmfire + ELMFIRE_WORKER_URL.
 
 API는 예측 요청 때 기상 입력을 만들고(못 만들면 503), 작업에서 이 예측이 화선 · 기상 입력을
 worker(/run)로 보낸다. worker가 ELMFIRE를 돌려 P1 ~ P8을 돌려준다(app.predict.worker_server).

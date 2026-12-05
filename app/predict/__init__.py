@@ -14,7 +14,7 @@ from app.predict.file import FilePredictor
 
 PREDICTORS = {
     "file": FilePredictor,
-    "elmfire": None,  # 쓸 때 불러온다(spread · ELMFIRE는 GPU 서버에만, API 이미지에는 없음)
+    "elmfire": None,  # 쓸 때 불러온다(ELMFIRE 실행 파일은 API 이미지에 없음)
 }
 
 

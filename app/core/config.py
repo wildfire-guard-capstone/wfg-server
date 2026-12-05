@@ -22,8 +22,6 @@ class Settings(BaseSettings):
     db_port: int = 5432
 
     data_root: Path = Path("./data")
-    # capston-data 「data/지도자원/적재」 — 바탕 데이터 적재 파일(app.db.seed.base)
-    base_data_dir: Path | None = None
     elmfire_bin: str = "elmfire_1.1"
     kma_api_key: str | None = None  # 기상청 API 허브(지상관측 asos)
     data_go_kr_api_key: str | None = None  # 공공데이터포털(기상청 단기예보 kma)

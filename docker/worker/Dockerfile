@@ -7,7 +7,6 @@ WORKDIR /app
 COPY pyproject.toml README.md ./
 COPY app ./app
 COPY spread ./spread
-COPY config ./config
 
 # Pure-Python deps only
 RUN pip install --no-cache-dir --no-deps . && \

@@ -91,7 +91,7 @@ def entity_detail(
 ):
     """MAP-03. 지도에서 고른 대상 하나: 마을 · 시설 · 지도 요소 · 기지 · 행정구역.
 
-    기지는 통합지휘권자 · 열람자만(기지 목록 BASE-01과 같은 범위, 보고자 범위는 명세 Q-08).
+    기지는 통합지휘권자 · 열람자만(기지 목록 BASE-01과 같은 범위).
     산불 문맥이 없어 기지의 거리 · 관할 구분은 null이다."""
     if entity_type not in ENTITY_TYPES:
         raise ApiError(

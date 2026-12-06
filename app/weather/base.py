@@ -1,6 +1,6 @@
 """기상 제공자의 약속. 어떤 기상 원천이든 같은 요청을 받아 같은 모양의 기상을 돌려준다.
 
-원천(고정 시험값 · 파일 · 기상청 단기예보 · 지상관측)은 이 약속만 지키면 갈아 끼울 수 있다.
+원천(파일 · 기상청 단기예보 · 지상관측)은 이 약속만 지키면 갈아 끼울 수 있다.
 서버가 기상을 받아 예측 제공자에게 넘기고 예측과 함께 저장한다(`predictions.weather`, 명세 Weather).
 규칙 엔진 · 제안서는 그 저장값을 쓴다 — 예측에 쓴 기상과 제안서의 기상이 늘 같다.
 기상 제공자는 DB를 모른다.
@@ -29,7 +29,7 @@ class WeatherRequest:
 
 class WeatherUnavailable(Exception):
     """기상 원천에서 값을 받지 못했다(연결 실패 · 응답 오류 · 받을 수 없는 시각).
-    예측 요청(PRED-01)은 작업을 시작하지 않고 503 WEATHER_UNAVAILABLE로 거절한다(명세 v0.4)."""
+    예측 요청(PRED-01)은 작업을 시작하지 않고 503 WEATHER_UNAVAILABLE로 거절한다."""
 
 
 class WeatherProvider(Protocol):

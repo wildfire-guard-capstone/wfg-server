@@ -63,7 +63,7 @@ def no_store(response: Response) -> None:
 
 
 def get_session_factory() -> Callable[[], AbstractContextManager[Session]]:
-    """뒤에서 도는 작업(예측)이 쓸 세션 만들기. 테스트는 이것을 바꿔 끼운다."""
+    """뒤에서 도는 작업(예측)이 쓸 세션 만들기."""
     return SessionLocal
 
 

@@ -273,7 +273,7 @@ def latest_prediction(session: Session, incident_id: int) -> tuple[int, int] | N
 
 
 def situation_revision(session: Session, incident_id: int) -> str:
-    """상황 버전(동시 수정 방지 토큰, 명세 2.4). 지금은 최신 정정 id — 방식은 Q-05 · Q-06."""
+    """상황 버전(동시 수정 방지 토큰, 명세 2.4). 지금은 최신 정정 id."""
     correction = latest_correction(session, incident_id)
     return f"rev-{correction[0] if correction else 0}"
 

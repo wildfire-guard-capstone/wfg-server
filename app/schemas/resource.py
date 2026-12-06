@@ -17,7 +17,7 @@ class ResourceOut(BaseModel):
     base_id: Id
     status: ResourceStatusName
     attrs: dict[str, Any]
-    # 명세 v0.4에는 없음 — DB에 생긴 「투입된 산불」(04 수정 필요 2번)
+    # 투입된 산불
     deployed_incident_id: Id | None
 
 
@@ -33,7 +33,7 @@ class ResourceCount(BaseModel):
 class ResourceSummary(BaseModel):
     bases: list[ResourceCount]
     incident_deployed: dict[str, Any] | None  # 명세: 그 산불의 Situation.deployed(상황 보고 숫자)
-    # 명세 v0.4에는 없음 — 자원 연결(deployed_incident_id)로 센 헬기 · 차량 수(04 수정 필요 2번)
+    # 자원 연결(deployed_incident_id)로 센 헬기 · 차량 수
     incident_linked: dict[str, int] | None
 
 

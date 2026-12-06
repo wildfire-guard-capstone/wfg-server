@@ -98,7 +98,7 @@ def list_resources(
     cursor: str | None = None,
     limit: int = LIMIT,
 ):
-    """RES-01. id 순. 관할 · 응원 범위로 줄이는 것은 명세 Q-08 뒤(지금은 전부)."""
+    """RES-01. id 순, 전체 목록."""
     incident_context(db, user, incident_id)
     after = decode_cursor(cursor, 1)
     rows = resources.list_resources(

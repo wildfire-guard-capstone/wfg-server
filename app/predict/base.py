@@ -1,6 +1,6 @@
 """예측 제공자의 약속. 어떤 예측이든 같은 입력을 받아 같은 모양의 결과를 돌려준다.
 
-예측 방법(가짜 · 파일 · ELMFIRE · 재현 …)은 이 약속만 지키면 갈아 끼울 수 있다.
+예측 방법(파일 · ELMFIRE)은 이 약속만 지키면 갈아 끼울 수 있다.
 예측 제공자는 DB를 모른다 — 저장은 repositories, 잇기는 services가 한다.
 좌표는 모두 EPSG:5179(m).
 """
@@ -22,7 +22,7 @@ class PredictionRequest:
     base_at: datetime  # 0시 = 시작 형상의 관측 시각
     site: tuple[float, float]  # 기준점 위도 · 경도(WGS84) — 기상 지점 · 일출 · 일몰
     # 서버가 기상 제공자(app.weather)에서 받은 9시간 기상(predictions.weather 모양). 있으면 예측
-    # 제공자는 이 기상으로 계산하고 결과 weather로 돌려준다. 없으면(시험 · 개발 명령) 스스로 고정값
+    # 제공자는 이 기상으로 계산하고 결과 weather로 돌려준다. 없으면 스스로 고정값
     weather: dict[str, Any] | None = None
     # ELMFIRE만: 예측 요청 때 출처(stations 실시간 · deck 시연)로 만든 기상 입력(격자 + 발화점 칸
     # 9시간). ELMFIRE는 이것만 쓰고 결과 weather = 입력의 발화점 칸 9시간

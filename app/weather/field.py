@@ -71,7 +71,7 @@ class StationField:
     stations: list[tuple[Station, tuple[float, float]]] = field(default_factory=load_stations)
     buffer_m: float = 20_000.0
     min_stations: int = 3
-    # 동시에 부를 수(1이면 차례로). 실측(25곳): 25개 5.2초 · 8개 19.1초 · 차례로 1 ~ 2분
+    # 동시에 부를 수(1이면 차례로)
     workers: int = 25
     name: str = "stations"
     uses_server_weather: bool = False

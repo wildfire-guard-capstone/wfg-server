@@ -1,4 +1,4 @@
-"""위험도 R = Σ(가중치 × 등급) ÷ Σ가중치 — 값이 있는 변수만(위험도-정리.md 「계산식」)."""
+"""위험도 R = Σ(가중치 × 등급) ÷ Σ가중치 — 값이 있는 변수만."""
 
 import math
 from collections.abc import Sequence

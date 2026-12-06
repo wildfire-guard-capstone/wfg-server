@@ -83,7 +83,7 @@ def save(sg: StaticGrid, folder: Path) -> Path:
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     g = sg.grid
-    # 13개 띠를 모두 저장(뺀 변수도 계산 · 비교용으로 남김). 일부만 가진 격자(시험)는 있는 띠만
+    # 13개 띠를 모두 저장(뺀 변수도 계산 · 비교용으로 남김). 일부만 가진 격자는 있는 띠만
     bands = [k for k in GRID_KEYS if k in sg.grades]
     prof = dict(
         driver="GTiff",

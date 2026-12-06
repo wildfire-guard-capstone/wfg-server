@@ -1,5 +1,5 @@
 # ruff: noqa: E501
-"""제안 소제목(BLUF 형식, 제품 C3 전용)."""
+"""제안 소제목(BLUF 형식, C3 전용)."""
 
 import re
 from dataclasses import dataclass, field

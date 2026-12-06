@@ -1,5 +1,5 @@
 """PRED-01 예측 요청 · PRED-05 작업 조회 · PRED-02 예측 상세 · PRED-03 도형 · PRED-04 기상,
-RISK-01 위험도(가짜)."""
+RISK-01 위험도."""
 
 import json
 from datetime import timedelta
@@ -62,8 +62,8 @@ def request_prediction(
 ):
     """PRED-01. 최신 화선으로만 예측한다. 202 = 시작했다는 뜻, 결과는 PRED-05로 본다.
 
-    기상은 여기서 먼저 받는다. 못 받으면 작업을 시작하지 않고 503 WEATHER_UNAVAILABLE(명세 v0.4
-    그대로). 받은 기상은 작업에 넘겨 예측 · 제안에 같이 쓴다.
+    기상은 여기서 먼저 받는다. 못 받으면 작업을 시작하지 않고 503 WEATHER_UNAVAILABLE.
+    받은 기상은 작업에 넘겨 예측 · 제안에 같이 쓴다.
       - mode LIVE(실서비스): ELMFIRE 기상 입력 — 실시간 관측소(stations)
       - mode DEMO_ELMFIRE(시연 1): ELMFIRE 기상 입력 — 덱에 든 2025 실측(deck), 기온 · 습도는 asos
       - mode 없음: 서버 기본 설정 — PREDICTOR=elmfire면 PREDICTOR_WEATHER_FIELD의 출처, 아니면
@@ -180,7 +180,7 @@ def get_weather(
 ):
     """PRED-04. 그 예측에 넣은 기상 그대로(새로 받지 않음). 저장 전용 칸(STORED_ONLY)만 뺀다.
 
-    가짜 · 파일 예측은 기온 · 습도 · 위치가 없어 명세 Weather와 다를 수 있다(04 수정 필요 5번).
+    파일 예측은 기온 · 습도 · 위치가 없어 명세 Weather와 다를 수 있다.
     """
     p = load_prediction(db, user, incident_id, prediction_id)
     return ok(request, prediction_weather_out(p.weather))

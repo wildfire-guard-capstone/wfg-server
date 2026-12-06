@@ -32,7 +32,7 @@ class IntakeRecordOut(BaseModel):
 
 
 class IncidentOut(BaseModel):
-    """명세의 alert_level은 DB에서 빠져 응답에 넣지 않는다(04 수정 필요 1번)."""
+    """위기경보(alert_level)는 응답에 넣지 않는다."""
 
     id: Id
     name: str
@@ -91,7 +91,7 @@ class IntakeRecordIn(In):
 
 
 class IncidentCreateIn(In):
-    """위기경보(alert_level)는 받지 않는다 — 보내면 모르는 칸이라 422(04 수정 필요 1번)."""
+    """위기경보(alert_level)는 받지 않는다 — 보내면 모르는 칸이라 422."""
 
     ignition_point: Geometry
     address: str = Field(min_length=1, max_length=200)

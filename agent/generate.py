@@ -137,7 +137,7 @@ def assemble_parts(
     state: str,
     facts: dict[str, str] | None = None,
 ) -> dict[str, Any]:
-    """소제목 형식(BLUF, 제품 C3) → 화면용 항목.
+    """소제목 형식(BLUF, C3) → 화면용 항목.
 
     sections = [현황(kind facts: 상황 · 상태 · 파악 fact 블록)] + 보이는 소제목마다 [kind part: 핵심 판단 근거(reason) →
     제안(paragraph, part 칸) → 판단 근거(basis, 이름표 뗀 문장) → 자세히 보기(detail, show_detail일 때만)] + [kind notes: ※ 안내

@@ -59,7 +59,7 @@ def elmfire_source_from_settings(name: str | None = None) -> ElmfireWeatherSourc
     """ELMFIRE 기상 출처를 고른다 — 실시간(stations) ↔ 시연(deck)을 갈아 끼우는 자리.
 
     name이 없으면 설정 PREDICTOR_WEATHER_FIELD. 예측마다 다른 출처를 쓰려면 이름을 넘긴다
-    (나중에 PRED-01 options.weather가 여기로 온다). spread는 쓸 때만 불러온다(API 이미지).
+    spread는 쓸 때만 불러온다(API 이미지).
     """
     s = get_settings()
     name = name or s.predictor_weather_field
@@ -122,7 +122,7 @@ def run_prediction(
 
     1. 현재 화선(없으면 v0 발화점) = P0, 그 관측 시각 = 0시
     2. 예측 제공자에 넘긴다 — 어떤 예측이든 같은 약속(app.predict.base). 받은 기상(weather)이
-       있으면 같이 넘겨 그 기상으로 계산한다(없으면 예측 제공자의 고정값 — 시험 · 개발 명령).
+       있으면 같이 넘겨 그 기상으로 계산한다(없으면 예측 제공자의 고정값).
        ELMFIRE는 요청 때 만든 기상 입력(elmfire_weather)을 쓴다
     3. 검사(8개 · 면 · 누적) 후 저장. 기상은 예측에 실제로 쓴 값(결과의 weather) →
        규칙 엔진 · 제안서가 예측과 같은 기상을 쓴다
@@ -134,7 +134,7 @@ def run_prediction(
     site = site_of(to_shape(incident.ignition_point))
     request = PredictionRequest(start, base_at, site, weather, elmfire_weather)
     result = predictor.predict(request)  # 2
-    # 위험도용 지상관측(기압 · 지면온도 · 7일 강수)을 같이 남긴다(고정 시험값이면 받지 않음)
+    # 위험도용 지상관측(기압 · 지면온도 · 7일 강수)을 같이 남긴다(고정값이면 받지 않음)
     if result.weather.get("source") != "FIXED" and (surface := surface_from_settings(base_at)):
         result = replace(result, weather={**result.weather, SURFACE: surface})
     if mode:
@@ -172,7 +172,7 @@ def elmfire_predictor_from_settings() -> Predictor:
 
 
 def predictor_from_settings(mode: str | None = None) -> Predictor:
-    """예측 제공자를 고른다 — 팀원이 갈아 끼우는 자리.
+    """예측 제공자를 고른다 — 갈아 끼우는 자리.
 
     모드(LIVE · DEMO_ELMFIRE)가 있으면 ELMFIRE, 없으면 설정(PREDICTOR · PREDICTOR_PATH …).
     """
@@ -253,8 +253,8 @@ def _correction_id(db: Session, incident_id: int) -> int | None:
 
 
 def _risk_check(db: Session, prediction_id: int) -> None:
-    """위험도 단계. 지금은 저장하지 않고(조회 때 계산, Q-01) 계산되는지만 본다.
-    위험도는 제안의 입력이 아니라 실패해도 예측은 성공으로 둔다(04 수정 필요 6번)."""
+    """위험도 단계. 지금은 저장하지 않고(조회 때 계산) 계산되는지만 본다.
+    위험도는 제안의 입력이 아니라 실패해도 예측은 성공으로 둔다."""
     try:
         compute_risk(db, db.get(Prediction, prediction_id))
     except Exception:  # noqa: BLE001

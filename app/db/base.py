@@ -2,4 +2,4 @@ from sqlalchemy.orm import DeclarativeBase
 
 
 class Base(DeclarativeBase):
-    """Declarative base for all ORM models (imported by Alembic for autogenerate)."""
+    """Declarative base for all ORM models."""

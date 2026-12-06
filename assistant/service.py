@@ -1,7 +1,7 @@
 # ruff: noqa: E501
 """어시스턴트 입구: 입력 하나 → 답(ANSWER) · 정정 확인안(CORRECTION_PREVIEW) · 처리 불가(UNSUPPORTED).
 
-    a = Assistant(ctx, llm=LLM(...), evidence=Evidence(...))   # llm=None이면 규칙만(fake 모드)
+    a = Assistant(ctx, llm=LLM(...), evidence=Evidence(...))   # llm=None이면 규칙만(rules 모드)
     out = a.handle("괴산리 대피 언제까지 해야 해?", item_code=None)
 
 결과는 JSON으로 바로 쓸 수 있는 dict다. 저장 · 토큰 · HTTP는 앱(app/services/assistant.py)이 한다.

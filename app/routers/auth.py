@@ -49,7 +49,7 @@ def me(request: Request, user: AnyUser):
 
 @router.post("/logout", status_code=204)
 def logout(user: AnyUser, db: Db):
-    """AUTH-03. 기록만 남긴다. 토큰은 프론트가 지운다(서버 즉시 폐기는 Q-09)."""
+    """AUTH-03. 기록만 남긴다. 토큰은 프론트가 지운다."""
     event_logs.add(db, "LOGOUT", user_id=user.id)
     db.commit()
     return Response(status_code=204)

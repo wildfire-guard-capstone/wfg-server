@@ -115,7 +115,7 @@ def revoke_user(user_id: UserId, admin: Admin, db: Db):
 @router.post("/{user_id}/password-reset", response_model=Envelope[PasswordReset])
 def reset_password(user_id: UserId, request: Request, admin: Admin, db: Db):
     """USR-05. 새 임시 비밀번호는 이 응답에서만 보여 준다(로그 · DB에 원문 없음).
-    이미 발급된 토큰은 만료 때까지 쓸 수 있다(즉시 폐기는 명세 Q-09)."""
+    이미 발급된 토큰은 만료 때까지 쓸 수 있다."""
     user = accounts.active_user(db, user_id)
     password = temporary_password()
     accounts.reset_password(db, user, password)

@@ -35,7 +35,7 @@ from app.services import operations
 
 router = APIRouter(prefix="/incidents", tags=["산불 · 보고"])
 Reader = require_roles("COMMANDER", "VIEWER", "REPORTER")
-# INC-01만 관리자도: 자원을 「투입」으로 바꿀 때 진행 중 산불을 고른다(04 수정 필요 2번)
+# INC-01만 관리자도: 자원을 「투입」으로 바꿀 때 진행 중 산불을 고른다
 Lister = require_roles("COMMANDER", "VIEWER", "REPORTER", "ADMIN")
 Reporter = require_roles("REPORTER")
 Commander = require_roles("COMMANDER")
@@ -65,7 +65,7 @@ def _refs(db: Session, incident: Incident) -> dict:
         "latest_proposal_id": proposal.id if proposal else None,
         "needs_reprediction": latest is None or perimeter.version_no > latest[1],
         "proposal_stale": stale,
-        # 동시 수정 방지 토큰(명세 2.4 제안). 지금은 최신 정정 id — 방식은 Q-05 · Q-06
+        # 동시 수정 방지 토큰(명세 2.4 제안). 지금은 최신 정정 id
         "situation_revision": incidents.situation_revision(db, incident.id),
     }
 
@@ -254,7 +254,7 @@ def end_incident(
     incident_id: IncidentId, body: IncidentEndIn, request: Request, user: Commander, db: Db
 ):
     """INC-04. 진행 중 산불만, 화면이 본 현재 화선과 같을 때만 종료한다. 이 산불에 투입된
-    자원은 대기로 돌리고 연결을 푼다(명세 v0.5) — 다른 산불에서 다시 부를 수 있게."""
+    자원은 대기로 돌리고 연결을 푼다 — 다른 산불에서 다시 부를 수 있게."""
     incident = load_incident(db, user, incident_id)
     if incident.status is IncidentStatus.ENDED:
         raise ApiError(409, "INCIDENT_ENDED", "이미 종료된 산불입니다.")

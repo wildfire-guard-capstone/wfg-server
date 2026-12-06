@@ -1,7 +1,7 @@
-"""ORM models for the 17 tables in wfg-docs `docs/설계/DB-설계.md` + admin_villages(행정리)
+"""ORM models for the 17 tables of the DB design + admin_villages(행정리)
 + intake_records(기관별 접수 기록).
 
-Importing this package registers every table on ``Base.metadata`` (Alembic needs that).
+Importing this package registers every table on ``Base.metadata``.
 """
 
 from app.db.models.account import EventLog, User

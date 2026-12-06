@@ -1,5 +1,3 @@
-"""S4 섹션: S4 입력을 보고 LLM 입력의 `sections`를 만든다(블록 주제 고정, 늘 같은 블록)."""
-
 from typing import Any
 
 ANCHOR_IDS = {"p.77": "SM-p077", "p.78": "SM-p078"}
@@ -11,7 +9,6 @@ def _action(n: int, topic: str, use: list[str], anchors: list[str]) -> dict[str,
 
 
 def s4_sections(s4: dict[str, Any]) -> dict[str, Any]:
-    """1. 「1. 시간대 · 바람」: a1 시간대 · a2 바람  2. 「2. 헬기 재투입」: a3 + ※."""
     sections = [
         {"title": "1. 시간대 · 바람", "blocks": [
             _action(1, "시간대", ["sun"], ["p.77", "p.78"]),

@@ -1,9 +1,3 @@
-"""S2 섹션: S2 입력을 보고 LLM 입력의 `sections`를 만든다.
-
-판정하지 않는다. 「1. 진화 우선순위」(a1 + 번호 목록 + ※) · 「2. 보호」(주택 · 송전시설 · 문화유산
-블록은 그 대상이 있을 때만). 번호 목록의 순위 이름은 매뉴얼 p.77 고정 표다.
-"""
-
 from typing import Any
 
 from rules.items.names import approaching
@@ -19,7 +13,6 @@ def _when(r: dict[str, Any]) -> str:
 
 
 def _life_row(life: dict[str, Any]) -> str:
-    """① 인명: 시각 구간별 → 읍면별로 마을, 그 마을 취약시설은 「○○ 주변」(같은 값끼리 묶기)."""
     by_village: dict[str, list[str]] = {}
     for f in life["vulnerable"]:
         by_village.setdefault(f["village"], []).append(f["name"])
@@ -54,11 +47,6 @@ def _action(n: int, label: str | None, topic: str, use: list[str], anchors: list
 
 
 def s2_sections(s2: dict[str, Any]) -> dict[str, Any]:
-    """S2 입력으로 섹션을 만든다.
-
-    1. 「1. 진화 우선순위」: a1(늘) + 있는 순위만 번호 목록 + 위치 정보가 없는 대상 ※
-    2. 「2. 보호」: 주택이 있으면 a2 · 송전선 · 변전소가 있으면 a3 · 사찰 · 국가유산이 있으면 a4
-    """
     f = s2["facts"]
     rows = []
     if f["life"]["villages"]:
@@ -82,7 +70,7 @@ def s2_sections(s2: dict[str, Any]) -> dict[str, Any]:
     if missing:
         text = f"※ {'과 '.join(missing)}은 위치 정보가 없어 반영하지 않았습니다."
         first.append({"type": "note", "writer": "조립기", "text": text})
-    second = []  # 2
+    second = []
     if f["houses"]["in_p5_total"]:
         second.append(_action(2, "주택", "주택 보호 배치", ["houses", "jurisdiction"], ["p.79"]))
     if f["power"] or f["substations"]:

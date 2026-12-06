@@ -1,6 +1,3 @@
-"""예측 요청 · 작업 조회 · 예측 상세 · 도형 · 기상,
-위험도."""
-
 import json
 from datetime import timedelta
 from typing import Annotated, Any
@@ -41,7 +38,6 @@ PredictionId = Annotated[int, Path(gt=0)]
 
 
 def load_prediction(db: Session, user: User, incident_id: int, prediction_id: int) -> Prediction:
-    """관할 산불의 예측만. 다른 산불의 예측 id면 404."""
     load_incident(db, user, incident_id)
     p = db.get(Prediction, prediction_id)
     if p is None or p.incident_id != incident_id:
@@ -75,14 +71,14 @@ def request_prediction(
         raise ApiError(409, "INCIDENT_ENDED", "종료된 산불은 예측할 수 없습니다.")
     if incidents.current_perimeter(db, incident_id).id != body.expected_perimeter_id:
         raise ApiError(409, "STALE_PERIMETER", "화선이 바뀌었습니다. 새로 고친 뒤 다시 하세요.")
-    if operations.is_running(incident_id):  # 이미 계산 중이면 기상청을 부르지 않는다
+    if operations.is_running(incident_id):
         raise ApiError(409, "PREDICTION_RUNNING", "이 산불의 예측을 이미 계산하는 중입니다.")
     mode, weather, elmfire_weather = body.mode, None, None
     try:
         if mode or get_settings().predictor == "elmfire":
-            source = elmfire_source_from_settings(MODE_SOURCES.get(mode))  # 모드 없으면 설정
+            source = elmfire_source_from_settings(MODE_SOURCES.get(mode))
             server = None
-            if source.uses_server_weather:  # deck: 기온 · 습도 · 강수
+            if source.uses_server_weather:
                 demo = mode == "DEMO_ELMFIRE"
                 server = asos_provider_from_settings() if demo else provider_from_settings()
             elmfire_weather = build_elmfire_weather(db, incident_id, source, server)
@@ -91,7 +87,7 @@ def request_prediction(
     except (
         WeatherUnavailable,
         ValueError,
-    ) as exc:  # 원천 실패 · 설정 없음 · 모양 오류(키 없는 문장)
+    ) as exc:
         raise ApiError(503, "WEATHER_UNAVAILABLE", f"기상을 받지 못했습니다: {exc}") from None
     op = operations.start("PREDICTION", incident_id, user.id)
     if op is None:

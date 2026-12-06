@@ -1,10 +1,3 @@
-"""공통 결과(ctx): 규칙 함수를 제안서마다 한 번씩 돌려 모은다.
-
-엔진 묶음(bundles/)은 이 결과만 받아 쓰고, 공통 규칙 함수를 다시 부르지 않는다.
-그래서 S1이 말하는 단계와 S3이 동원 범위에 쓰는 단계가 늘 같다.
-지금은 S1이 쓰는 값만 있다. 묶음을 더할 때 필요한 값을 여기에 더한다.
-"""
-
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -36,46 +29,44 @@ from rules.core.villages import (
 )
 from rules.core.weather import WindSummary, summarize_wind
 
-NEXT_P = 5  # 「곧」을 보는 끝 구간: 곧 지휘권자 · 지휘권자가 올라가는 구간(단계 판정의 P5와 같음)
+NEXT_P = 5
 
 
 @dataclass(frozen=True)
 class Inputs:
-    """어댑터(app)가 DB에서 모아 넘기는 값. 목록 칸은 「없음」이면 빈 목록으로 넘긴다."""
-
-    base_at: datetime  # 0시 = 기준 화선 관측 시각
-    generated_at: datetime  # 제안서 생성 시각
-    reader: str  # 읽는 사람 직함(로그인 사용자, 예: 의성군수)
-    prev_stage: Stage | None  # 직전 제안서의 현재 단계(`proposals.judged_stage`), 첫 제안서면 None
-    ranges: Sequence[BaseGeometry]  # P0(현재 화선, 없으면 발화점) ~ P8
-    ignition: BaseGeometry  # 발화점(공중 동원 반경 · 거리의 기준점)
-    wind_ms: Mapping[int, float]  # 0시 뒤 몇 시간 → 풍속(m/s)
-    wind_deg: Mapping[int, float]  # 0시 뒤 몇 시간 → 풍향(도, 북 = 0 · 시계 방향)
-    houses: Points  # 주택 점(GIS건물통합정보 단독 · 공동주택)
-    sido: Sequence[Region]  # 시 · 도 경계
-    sigungu: Sequence[Region]  # 시 · 군 · 구 경계
-    villages: Sequence[Village]  # 리(마을) 경계 · 인구. 지금은 의성만 있음
-    site: tuple[float, float]  # 기준점(발화점) 위도 · 경도(WGS84) — 일출 · 일몰 계산
-    field: Mapping[int, VillageField]  # 마을 id → 현장 입력. 없는 마을은 기본값
-    temp_c: float | None = None  # 0시 기온
-    rh_pct: float | None = None  # 0시 상대습도
-    heritage: Sequence[Place] = ()  # 국가유산(지정)
-    temples: Sequence[Place] = ()  # 전통사찰
-    substations: Sequence[Place] = ()  # 변전소 · 발전소(종류 = kind)
-    power_lines: Sequence[PowerLine] = ()  # 송전선(345 · 154 kV)
-    vulnerable: Sequence[Place] = ()  # 취약시설(요양원 · 요양병원 · 주야간보호 등)
-    shelters: Sequence[Place] = ()  # 대피소 후보(tier = village · hub)
-    roads: Sequence[RoadPiece] = ()  # 큰 도로 조각
-    junctions: Sequence[Place] = ()  # 고속도로 나들목 · 분기점(IC · JC) 점
-    police: Sequence[Place] = ()  # 경찰 관서(kind = 경찰서 · 지구대 …)
-    fire_stations: Sequence[Place] = ()  # 소방 관서(kind = 소방서 · 119안전센터 …)
-    hospitals: Sequence[Place] = ()  # 병원(emergency = 응급 이송처)
-    bases: Sequence[Base] = ()  # 진화자원 기지
-    deployed: Deployed | None = None  # 상황 보고 투입 수(보고 전이면 None)
-    neighbors: Mapping[str, Sequence[str]] = field(default_factory=dict)  # 시군구 → 인접 시군구
-    forest_dept: Mapping[str, str] = field(default_factory=dict)  # 시군구 → 산림 부서 이름
-    prev_alerts: Sequence[tuple[str, str, str]] = ()  # 직전 제안서 (시군구, 읍면, go · set)
-    admin_villages: Sequence[AdminVillage] = ()  # 행정리(회관 · 마을 구역). 없으면 법정리로만 판정
+    base_at: datetime
+    generated_at: datetime
+    reader: str
+    prev_stage: Stage | None
+    ranges: Sequence[BaseGeometry]
+    ignition: BaseGeometry
+    wind_ms: Mapping[int, float]
+    wind_deg: Mapping[int, float]
+    houses: Points
+    sido: Sequence[Region]
+    sigungu: Sequence[Region]
+    villages: Sequence[Village]
+    site: tuple[float, float]
+    field: Mapping[int, VillageField]
+    temp_c: float | None = None
+    rh_pct: float | None = None
+    heritage: Sequence[Place] = ()
+    temples: Sequence[Place] = ()
+    substations: Sequence[Place] = ()
+    power_lines: Sequence[PowerLine] = ()
+    vulnerable: Sequence[Place] = ()
+    shelters: Sequence[Place] = ()
+    roads: Sequence[RoadPiece] = ()
+    junctions: Sequence[Place] = ()
+    police: Sequence[Place] = ()
+    fire_stations: Sequence[Place] = ()
+    hospitals: Sequence[Place] = ()
+    bases: Sequence[Base] = ()
+    deployed: Deployed | None = None
+    neighbors: Mapping[str, Sequence[str]] = field(default_factory=dict)
+    forest_dept: Mapping[str, str] = field(default_factory=dict)
+    prev_alerts: Sequence[tuple[str, str, str]] = ()
+    admin_villages: Sequence[AdminVillage] = ()
 
 
 @dataclass(frozen=True)
@@ -89,27 +80,27 @@ class Context:
     base_at: datetime
     generated_at: datetime
     reader: str
-    areas_ha: list[float]  # i번째 = Pi 면적
+    areas_ha: list[float]
     wind: WindSummary
-    facility: FacilityCount  # P5 안 주택 + 국가유산(시설피해 우려)
+    facility: FacilityCount
     stage_now: StageJudgment
     stage_p5: StageJudgment
-    trend: Trend  # P5 단계 vs 현재 단계
-    change: Change  # 이번 현재 단계 vs 직전 제안서 현재 단계
+    trend: Trend
+    change: Change
     prev_stage: Stage | None
-    span_now: Span  # 현재 화선이 걸친 지역
+    span_now: Span
     span_p5: Span
-    commander_now: Commander  # 지금 지휘권자(현재 화선 기준)
-    commander_next: Commander  # 곧 지휘권자(P5 기준)
-    commander_steps: list[tuple[int, Commander]]  # 지휘권자가 올라가는 구간(P1 ~ P5)과 그 지휘권자
-    villages: list[Reached]  # 대피 대상 마을(불에 가까운 행정리가 있는 리)과 판정 P
-    edge_villages: list[EdgeOnly]  # 경계만 걸친 리(이제 늘 빈 목록)
+    commander_now: Commander
+    commander_next: Commander
+    commander_steps: list[tuple[int, Commander]]
+    villages: list[Reached]
+    edge_villages: list[EdgeOnly]
     site: tuple[float, float]
     field: Mapping[int, VillageField]
-    sunset: datetime  # 0시 뒤 처음 오는 일몰
-    sunrise: datetime  # 0시 뒤 처음 오는 일출
-    now_is_night: bool  # 0시가 밤인가
-    inputs: Inputs  # 묶음이 자기 주제의 자료를 읽을 때(지도 자료 · 현장 입력)
+    sunset: datetime
+    sunrise: datetime
+    now_is_night: bool
+    inputs: Inputs
 
     @property
     def village_by_id(self) -> dict[int, Reached]:
@@ -121,25 +112,20 @@ def _span(area: BaseGeometry, inputs: Inputs) -> Span:
 
 
 def build_context(inputs: Inputs) -> Context:
-    """규칙 함수를 한 번씩 돌려 공통 결과를 만든다."""
     p0, p5 = inputs.ranges[0], inputs.ranges[5]
-    areas = range_areas(inputs.ranges)  # 1
-    wind = summarize_wind(inputs.wind_ms)  # 2
-    facility = count_facilities(p5, inputs.houses, [h.geom for h in inputs.heritage])  # 3
-    # 4
+    areas = range_areas(inputs.ranges)
+    wind = summarize_wind(inputs.wind_ms)
+    facility = count_facilities(p5, inputs.houses, [h.geom for h in inputs.heritage])
     stage_now = judge_stage(areas[0], wind.now_ms, facility.total)
     stage_p5 = judge_stage(areas[5], wind.mean_0_5_ms, facility.total)
-    # 5
     trend = stage_trend(stage_now.stage, stage_p5.stage)
     change = stage_change(inputs.prev_stage, stage_now.stage)
-    # 6
     span_now, span_p5 = _span(p0, inputs), _span(p5, inputs)
     sunset, sunrise = next_events(inputs.base_at, *inputs.site)
-    # 7
     spans = [span_now] + [_span(inputs.ranges[p], inputs) for p in range(1, NEXT_P)] + [span_p5]
     by_p = [decide_commander(areas[p], s.sido, s.sigungu) for p, s in enumerate(spans)]
     commander_now, commander_next = by_p[0], by_p[NEXT_P]
-    villages, edges = _villages(inputs)  # 8
+    villages, edges = _villages(inputs)
     return Context(
         base_at=inputs.base_at,
         generated_at=inputs.generated_at,
@@ -161,7 +147,7 @@ def build_context(inputs: Inputs) -> Context:
         edge_villages=edges,
         site=inputs.site,
         field=inputs.field,
-        sunset=sunset,  # 9
+        sunset=sunset,
         sunrise=sunrise,
         now_is_night=is_night(inputs.base_at, *inputs.site),
         inputs=inputs,
@@ -169,7 +155,6 @@ def build_context(inputs: Inputs) -> Context:
 
 
 def _villages(inputs: Inputs) -> tuple[list[Reached], list[EdgeOnly]]:
-    """P8 안 마을 · 경계만 걸친 마을. P8이 걸친 시 · 군 · 구 중 리 자료가 없는 곳이 있으면 오류."""
     have = {v.sigungu for v in inputs.villages}
     missing = [sg for sg in spanned(inputs.ranges[8], inputs.sigungu) if sg not in have]
     if missing:

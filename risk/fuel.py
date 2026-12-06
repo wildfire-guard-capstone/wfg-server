@@ -1,27 +1,24 @@
-"""연료 변수 6개(수분함량 제외)를 ELMFIRE 입력의 연료 모델 번호(fbfm) · 수관 래스터에서 만든다."""
-
 import csv
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 
-LB_FT2_PER_T_HA = 0.020482  # t/ha × 0.020482 = lb/ft²
+LB_FT2_PER_T_HA = 0.020482
 CM_PER_FT = 30.48
 CONIFER = {"소나무", "잣나무", "리기다소나무", "곰솔", "기타침엽수"}
 BROADLEAF = {"상수리나무", "굴참나무", "신갈나무", "기타활엽수"}
-# 표준 연료 모델(덱 단계 3의 토지피복 → 연료): GR1 · GR2 = 초지, GS2 = 관목덤불
 STANDARD_TYPE = {101: "초지", 102: "초지", 122: "관목림"}
-NON_BURNABLE = {91, 92, 93, 98, 99}  # 시가지 · 도로 / 논밭 / 물 / 나지 · 자료 없음
+NON_BURNABLE = {91, 92, 93, 98, 99}
 
 
 @dataclass(frozen=True)
 class FuelModel:
     code: int
-    type: str  # 활엽수림 · 혼효림 · 관목림 · 침엽수림 · 초지 · 비연소
-    load_t_ha: float  # 연소가능 수관연료량 + 지표 연료(1 · 10 · 100시간 + 낙엽층 + 유기물층)
-    depth_cm: float  # 지표 연료층 깊이(연료 사전)
-    age_years: float  # 영급 n → 10n − 5년(영급 가운데). 숲이 아니면 0
+    type: str
+    load_t_ha: float
+    depth_cm: float
+    age_years: float
     species: str = ""
 
 
@@ -41,20 +38,13 @@ def _forest_type(species: str) -> str:
 
 
 def load_fuel_models(deck: Path, tables: Path | None = None) -> dict[int, FuelModel]:
-    """덱 폴더(elmfire_deck) → 연료 모델 번호별 위험도 연료 값.
-
-    tables: 대응표(inputs/fuel_model_mapping.csv · scripts/fuel_table_raw.csv)를 읽을 덱,
-    비우면 deck. 최종 덱 묶음에 이 두 표가 없으면 연료 모델 번호가 같은
-    덱(<input>/elmfire_deck)의 표를 쓴다. 연료층 깊이 · GR · GS 연료량은 늘 deck의
-    fuel_models.csv.
-    """
     deck = Path(deck)
     tables = Path(tables) if tables else deck
     lib = {}
     for row in csv.reader(open(deck / "inputs" / "fuel_models.csv", encoding="utf-8-sig")):
         if row and row[0].strip().isdigit():
             code = int(row[0])
-            loads = [float(x) for x in row[3:8]]  # 1h · 10h · 100h · 생초본 · 생목본 (lb/ft²)
+            loads = [float(x) for x in row[3:8]]
             lib[code] = (sum(loads) / LB_FT2_PER_T_HA, float(row[11]) * CM_PER_FT)
     raw = {
         (r["수종"], float(r["영급"]), float(r["경급"])): r
@@ -83,10 +73,6 @@ TYPE_NAME = {v: k for k, v in TYPE_ID.items()}
 
 
 def fuel_layers(fbfm: np.ndarray, models: dict[int, FuelModel]) -> dict[str, np.ndarray]:
-    """연료 모델 번호 격자 → fuel_type(TYPE_ID) · fuel_load · fuel_depth · stand_age.
-
-    사전에 없는 번호는 NaN(값 없음).
-    """
     codes = np.unique(fbfm)
     keys = ("fuel_type", "fuel_load", "fuel_depth", "stand_age")
     out = {k: np.full(fbfm.shape, np.nan) for k in keys}
@@ -103,7 +89,6 @@ def fuel_layers(fbfm: np.ndarray, models: dict[int, FuelModel]) -> dict[str, np.
 
 
 def fuel_type_grade(type_id: np.ndarray) -> np.ndarray:
-    """TYPE_ID → 수종종류 등급(criteria.FUEL_TYPE_GRADE, 비연소 = 1)."""
     from risk.criteria import FUEL_TYPE_GRADE
 
     out = np.full(type_id.shape, np.nan)
@@ -113,10 +98,6 @@ def fuel_type_grade(type_id: np.ndarray) -> np.ndarray:
 
 
 def canopy_height_grade(height_m: np.ndarray, cover_pct: np.ndarray) -> np.ndarray:
-    """수관높이 등급. 수관이 없는 칸(피복률 0 또는 높이 0)은 1 — 수관화로 번질 숲이 없다.
-
-    기준표는 「낮을수록 위험(≤6 m = 5)」이라 그대로 읽으면 풀밭 · 논밭이 5등급이 된다.
-    """
     from risk.criteria import grade
 
     g = grade("canopy_height", height_m)

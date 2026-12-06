@@ -1,11 +1,3 @@
-"""제안서 조회: 저장된 제안서(proposals · proposal_items)를 응답 모양으로.
-
-- 한 번 만든 버전은 바뀌지 않는다 → 「변경」은 그 버전의 바로 앞 버전과 비교한 값이라 고정
-- 값은 영문 코드(단계 · 계기 · 진화/대피 · 구분 · 상태) — 다른 API와 같음.
-  보여 주는 글(판정 한 줄 · 제안 문장 · 이름 · 표 열 이름)만 한글
-- 저장하는 칸은 늘지 않는다 — 다 읽을 때 계산
-"""
-
 from collections import Counter
 from collections.abc import Sequence
 from typing import Any
@@ -28,30 +20,23 @@ from app.services.proposal_compare import (
     table_row,
 )
 
-# DB 항목 상태(ok …) → 응답 코드: 생성 · 일부 생성 · 실패 · 재사용
 STATE_CODE = {"ok": "GENERATED", "partial": "PARTIAL", "failed": "FAILED", "reused": "REUSED"}
-NOT_TRIGGERED = "NOT_TRIGGERED"  # 해당 없음
+NOT_TRIGGERED = "NOT_TRIGGERED"
 AXIS_CODE = {"S": ItemAxis.SUPPRESSION.name, "E": ItemAxis.EVACUATION.name}
-# 「변경」 태그: LLM 표현만 바뀐 항목은 SAME
 CHANGE_TYPE = {"CHANGED": "CHANGED", "NEW": "NEW", "WORDING_ONLY": "SAME", "SAME": "SAME"}
-HIDDEN = ("quote_ok", "action", "writer")  # 문단의 내부 검사값 · 엔진 자리 번호
+HIDDEN = ("quote_ok", "action", "writer")
 
 
 def version_of(p: Proposal) -> str:
     return f"v{p.perimeter_version}.{p.seq}"
 
 
-# --- 버전 목록 ---
-
-
 def category_counts(items: Sequence[ProposalItem]) -> dict[str, int]:
-    """구분별 항목 수(한 항목이 여러 구분이면 각각 셈)."""
     n = Counter(c for i in items for c in i.categories)
     return {c.name: n[c] for c in ItemCategory}
 
 
 def version_rows(session: Session, rows: Sequence[Proposal], limit: int) -> list[dict[str, Any]]:
-    """버전 목록 한 쪽. rows = list_proposals 결과(limit + 1개까지)."""
     items = items_by_proposal(session, [p.id for p in rows])
     out = []
     for i, p in enumerate(rows[:limit]):
@@ -73,13 +58,8 @@ def version_rows(session: Session, rows: Sequence[Proposal], limit: int) -> list
     return out
 
 
-# --- 제안서(최신 · 특정 버전) ---
-
-
 def _block(b: dict[str, Any]) -> dict[str, Any]:
     if b.get("type") == "table":
-        # 요청 표(S6 · E6)는 행이 사전(표 머리 순서 키),
-        # 자세히 보기 표(agent/parts.py)는 행이 이미 열 순서 배열
         out = {
             "type": "table",
             "head": b["head"],
@@ -93,13 +73,13 @@ def _block(b: dict[str, Any]) -> dict[str, Any]:
             "rows": [{"text": r["text"]} for r in b["rows"]],
         }
         return out | ({"caption": b["caption"]} if b.get("caption") else {})
-    if b.get("type") == "detail":  # 소제목의 자세히 보기(목록 · 표 묶음)
+    if b.get("type") == "detail":
         return {
             "type": "detail",
-            "show": bool(b.get("show")),  # LLM이 펼쳐 보이라고 했는지(화면은 true일 때만 그림)
+            "show": bool(b.get("show")),
             "blocks": [_block(d) for d in b.get("blocks", [])],
         }
-    if b.get("type") == "basis":  # 판단 근거 문장(이름표 뗀 글 · 출처 ID)
+    if b.get("type") == "basis":
         return {
             "type": "basis",
             "sentences": [
@@ -108,17 +88,16 @@ def _block(b: dict[str, Any]) -> dict[str, Any]:
         }
     out = {k: v for k, v in b.items() if k not in HIDDEN}
     if b.get("type") == "paragraph":
-        out["category"] = category_code(b.get("category"))  # 「즉시」 → IMMEDIATE
-        if b.get("details"):  # 그 제안의 자세한 자료(목록 · 표) — 같은 꼴로
+        out["category"] = category_code(b.get("category"))
+        if b.get("details"):
             out["details"] = [_block(d) for d in b["details"]]
     return out
 
 
 def sections_out(sections: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
-    """문단의 quote_ok · action을 빼고 구분을 영문 코드로, 표 행을 열 순서 배열로."""
     return [
         {"title": s.get("title", ""), "blocks": [_block(b) for b in s.get("blocks", [])]}
-        | ({"kind": s["kind"]} if s.get("kind") else {})  # 소제목 형식: facts · part · notes
+        | ({"kind": s["kind"]} if s.get("kind") else {})
         for s in sections
     ]
 
@@ -126,7 +105,7 @@ def sections_out(sections: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
 def _item_out(
     code: str, item: ProposalItem | None, prev: dict[str, ProposalItem] | None
 ) -> dict[str, Any]:
-    if item is None:  # 발동 안 한 항목도 칸은 있다
+    if item is None:
         return {
             "item_code": code,
             "name": ITEM_NAMES[code],
@@ -155,7 +134,6 @@ def _item_out(
 
 
 def proposal_out(session: Session, p: Proposal) -> dict[str, Any]:
-    """제안서 하나 → 머리 + 늘 12칸 항목(S1 → E6). 최신 · 특정 버전 조회가 같이 쓴다."""
     before = previous_proposal(session, p)
     items = items_by_proposal(session, [p.id] + ([before.id] if before else []))
     mine = {i.item_code: i for i in items[p.id]}
@@ -173,15 +151,11 @@ def proposal_out(session: Session, p: Proposal) -> dict[str, Any]:
     }
 
 
-# --- 버전 비교 ---
-
-
 def _hhmm(session: Session, p: Proposal) -> str:
     return session.get(Prediction, p.prediction_id).base_at.astimezone(KST).strftime("%H:%M")
 
 
 def cause_of(session: Session, before: Proposal, after: Proposal) -> str:
-    """「왜 바뀌었나」 한 줄: 상황 정정이면 정정 입력, 예측 갱신이면 새 화선인지."""
     if after.trigger is ProposalTrigger.CORRECTION and after.correction_id is not None:
         text = session.get(SituationCorrection, after.correction_id).input_text
         return f"상황 정정: {text}"
@@ -191,7 +165,6 @@ def cause_of(session: Session, before: Proposal, after: Proposal) -> str:
 
 
 def diff_out(session: Session, p: Proposal) -> dict[str, Any]:
-    """그 버전과 바로 앞 버전 비교 — 바뀐 항목만. 첫 버전이면 빈 결과."""
     head = {
         "version": version_of(p),
         "trigger": p.trigger.name,

@@ -1,5 +1,3 @@
-"""마을(법정리): 범위에 걸친 리를 찾아 처음 닿는 P를 붙인다."""
-
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
@@ -10,109 +8,91 @@ from shapely.geometry.base import BaseGeometry
 from rules.core.facility import Points
 from rules.core.reach import MAX_P, first_p
 
-NEAR_M = 1000.0  # 8시간 뒤 불(P8)에서 이 거리 안 = 잠재 위험구역(근거 등급 D)
-CLOSE_M = 500.0  # 5시간 뒤 불(P5)에서 이 거리 안 = 위험구역(근거 등급 D)
+NEAR_M = 1000.0
+CLOSE_M = 500.0
 P5 = 5
 
 
 @dataclass(frozen=True)
 class Village:
     id: int
-    name: str  # 리 이름
-    emd: str  # 속한 읍면
-    sigungu: str  # 속한 시군구
-    geom: BaseGeometry  # 리 경계, EPSG:5179
-    population: int  # 주민등록 인구
-    pop65_est: int | None  # 65세 이상 추정(집계구 비율로 나눔). 없으면 None
+    name: str
+    emd: str
+    sigungu: str
+    geom: BaseGeometry
+    population: int
+    pop65_est: int | None
 
 
 @dataclass(frozen=True)
 class AdminVillage:
-    """행정리(「의성군 이장 정수 조례」 별표). 법정리 아래 이장 단위."""
-
     id: int
-    village_id: int  # 속한 법정리
-    name: str  # 신안1리
-    seq: int  # 별표 순서
-    hall_name: str | None = None  # 마을회관 · 경로당 이름
-    hall: BaseGeometry | None = None  # 회관 점(EPSG:5179). 모르면 None
-    geom: BaseGeometry | None = None  # 마을 구역(회관에서 시작한 K-평균 주택 무리). 없으면 None
+    village_id: int
+    name: str
+    seq: int
+    hall_name: str | None = None
+    hall: BaseGeometry | None = None
+    geom: BaseGeometry | None = None
 
 
 @dataclass(frozen=True)
 class VillageField:
-    """현장 입력(상황 정정): 마을별 대피 상태. 입력이 없으면 기본값(거짓 · None)."""
-
-    evac_order: bool = False  # 대피명령
-    evacuated: bool = False  # 대피 완료
-    pre_evac_done: bool = False  # 사전대피(고령자 등) 완료
-    alert_at: str | None = None  # 마지막 대피 문자 발송 시각(「12:40」)
-    reported_at: str | None = None  # 이 값들을 마지막으로 보고한 시각
+    evac_order: bool = False
+    evacuated: bool = False
+    pre_evac_done: bool = False
+    alert_at: str | None = None
+    reported_at: str | None = None
 
 
 def near_p(target: BaseGeometry, ranges: Sequence[BaseGeometry]) -> tuple[int | None, bool]:
-    """불에 가까운 정도를 P로(행정리 구역 · 취약시설 자리)와 실제로 닿는지.
-
-    1. 5시간 안에 닿으면 처음 닿는 P
-    2. P5에서 `CLOSE_M` 안이면 P5(위험구역), 닿지 않음 — 5 ~ 8시간에 닿는 곳도 같은 자로 잰다
-    3. 5 ~ 8시간에 닿으면 처음 닿는 P, P8에서 `NEAR_M` 안이면 P8(잠재 위험구역), 닿지 않음
-    4. 더 멀면 None(대상 아님)
-    """
     p = first_p(target, ranges)
-    if p is not None and p <= P5:  # 1
+    if p is not None and p <= P5:
         return p, True
-    if target.distance(ranges[P5]) <= CLOSE_M:  # 2
+    if target.distance(ranges[P5]) <= CLOSE_M:
         return P5, False
-    if p is not None:  # 3
+    if p is not None:
         return p, True
     if target.distance(ranges[MAX_P]) <= NEAR_M:
         return MAX_P, False
-    return None, False  # 4
+    return None, False
 
 
 @dataclass(frozen=True)
 class AdminReached:
-    """행정리 하나: 불에 가까운 정도(`near_p`). 구역이 없으면 p = None · houses = 0."""
-
     admin: AdminVillage
-    p: int | None  # 불에서 멀거나(1 km 밖) 구역이 없으면 None
-    houses: int  # 구역 안 주택 수
-    touched: bool = True  # 구역에 실제로 불이 닿나(거짓 = 가까워지기만)
+    p: int | None
+    houses: int
+    touched: bool = True
 
 
 @dataclass(frozen=True)
 class Reached:
     village: Village
-    p: int  # 판정에 쓰는 P: 불에 가까운 행정리의 P. 행정리 구역을 모르면 리 경계 P
-    boundary_p: int  # 리 경계가 처음 닿는 P
-    houses: int  # 리 안 주택 수(0이면 `p` = 경계 P)
-    houses_by_p: tuple[int, ...] = ()  # i번째 = Pi 안에 든 리 주택 수(누적)
-    admin: tuple[AdminReached, ...] = ()  # 이 리의 행정리(별표 순서). 없으면 빈 묶음
-    touched: bool = True  # `p`에 실제로 닿나(거짓 = 가까워지기만)
+    p: int
+    boundary_p: int
+    houses: int
+    houses_by_p: tuple[int, ...] = ()
+    admin: tuple[AdminReached, ...] = ()
+    touched: bool = True
 
     @property
     def by_houses(self) -> bool:
-        """`p`를 주택으로 정했나(False = 리 안 주택 자료 없음 → 경계 P)."""
         return self.houses > 0
 
     @property
     def by_admin(self) -> bool:
-        """행정리 구역으로 판정했나(거짓 = 행정리 · 구역을 몰라 리 경계로 판정)."""
         return bool(self.admin) and all(a.admin.geom is not None for a in self.admin)
 
     @property
     def zoned(self) -> bool:
-        """행정리가 둘 이상이고 모두 구역이 있다 → 행정리 단위로 나눠 볼 수 있다."""
         return len(self.admin) >= 2 and self.by_admin
 
     @property
     def reached_admin(self) -> list[AdminReached]:
-        """대피 대상 행정리(별표 순). 나눠 볼 수 없으면 빈 목록."""
         return [a for a in self.admin if a.p is not None] if self.zoned else []
 
     @property
     def share(self) -> float:
-        """대피 대상 행정리의 집 수 비율(리 인구를 나누는 데 씀). 나눠 볼 수 없으면 1."""
         total = sum(a.houses for a in self.admin)
         if not self.zoned or not total:
             return 1.0
@@ -128,26 +108,18 @@ class Reached:
         return None if n is None else round(n * self.share)
 
     def unit_p(self, point: BaseGeometry) -> tuple[int | None, AdminReached | None]:
-        """점(대피소)이 든 대피 단위의 P. None = 대피 대상 마을이 아님.
-
-        1. 행정리로 나눠 볼 수 있으면 가장 가까운 행정리(구역 안이면 그 구역)의 P
-        2. 아니면 리의 P
-        """
-        if self.zoned:  # 1
+        if self.zoned:
             near = min(self.admin, key=lambda a: a.admin.geom.distance(point))
             return near.p, near
-        return self.p, None  # 2
+        return self.p, None
 
     def admin_at(self, point: BaseGeometry) -> AdminReached | None:
-        """점이 구역 안에 든 행정리. 구역 밖이면 None(가까운 곳으로 짐작하지 않음)."""
         zones = (a for a in self.admin if a.admin.geom is not None)
         return next((a for a in zones if a.admin.geom.intersects(point)), None)
 
 
 @dataclass(frozen=True)
 class EdgeOnly:
-    """경계만 걸친 리: 리 경계는 P8과 겹치지만 8시간 안에 닿는 주택이 없다."""
-
     village: Village
     boundary_p: int
     houses: int
@@ -165,12 +137,10 @@ def _inside(area: BaseGeometry, xs: np.ndarray, ys: np.ndarray) -> np.ndarray:
 
 
 def houses_by_p(xs: np.ndarray, ys: np.ndarray, ranges: Sequence[BaseGeometry]) -> tuple[int, ...]:
-    """점들이 Pi 안에 몇 개 드는지(i = 0 ~ 8, 경계 위 점도 셈). 범위가 누적이라 값도 누적."""
     return tuple(int(_inside(r, xs, ys).sum()) for r in ranges[: MAX_P + 1])
 
 
 def first_hit(counts: Sequence[int]) -> int | None:
-    """누적 개수에서 처음 1 이상이 되는 P. 하나도 없으면 None."""
     return next((p for p, n in enumerate(counts) if n), None)
 
 
@@ -180,15 +150,6 @@ def reached_villages(
     houses: Points = ((), ()),
     admin: Sequence[AdminVillage] = (),
 ) -> tuple[list[Reached], list[EdgeOnly]]:
-    """P8 안 마을(리 경계 기준, 불에 가까운 행정리가 있는 곳)과 경계만 걸친 마을(늘 빈 목록).
-
-    1. 리 경계가 처음 닿는 P를 찾는다. P8과도 안 겹치면 뺀다
-    2. 리 안 주택이 Pi마다 몇 동 드는지 센다(참고 — 시설피해 · 보고용)
-    3. 행정리를 붙인다: 구역이 있으면 `near_p` · 구역 주택 수
-    4. 행정리 구역을 모두 알면 가장 이른 행정리의 P로 판정하고, 가까운 행정리가 없으면 뺀다.
-       구역을 모르면 리 경계 P로 판정한다
-    5. 닿는 순(같은 P면 실제로 닿는 곳 먼저), 같으면 이름 순으로 놓는다
-    """
     xs, ys = _xy(houses)
     by_village: dict[int, list[AdminVillage]] = {}
     for a in sorted(admin, key=lambda a: a.seq):
@@ -196,15 +157,15 @@ def reached_villages(
     hits: list[Reached] = []
     edges: list[EdgeOnly] = []
     for v in villages:
-        bp = first_p(v.geom, ranges)  # 1
+        bp = first_p(v.geom, ranges)
         if bp is None:
             continue
-        inside = _inside(v.geom, xs, ys)  # 2
+        inside = _inside(v.geom, xs, ys)
         hx, hy = xs[inside], ys[inside]
         n = len(hx)
         counts = houses_by_p(hx, hy, ranges) if n else ()
         units = []
-        for a in by_village.get(v.id, []):  # 3
+        for a in by_village.get(v.id, []):
             if a.geom is None:
                 units.append(AdminReached(a, None, 0))
                 continue
@@ -212,13 +173,13 @@ def reached_villages(
             p, touched = near_p(a.geom, ranges)
             units.append(AdminReached(a, p, int(zin.sum()), touched))
         hit = Reached(v, bp, bp, n, counts, tuple(units))
-        if hit.by_admin:  # 4
+        if hit.by_admin:
             near = [u for u in units if u.p is not None]
             if not near:
                 continue
             first = min(near, key=lambda u: (u.p, not u.touched))
             hit = replace(hit, p=first.p, touched=first.touched)
         hits.append(hit)
-    hits.sort(key=lambda r: (r.p, not r.touched, r.village.name))  # 5
+    hits.sort(key=lambda r: (r.p, not r.touched, r.village.name))
     edges.sort(key=lambda e: (e.boundary_p, e.village.name))
     return hits, edges

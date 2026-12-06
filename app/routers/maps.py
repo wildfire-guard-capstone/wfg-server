@@ -1,6 +1,3 @@
-"""지도 레이어 목록 · 레이어 도형(범위 안, 페이지) · 지도 대상 상세 ·
-행정구역 검색."""
-
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Path, Query, Request
@@ -17,7 +14,7 @@ from app.routers.resources import base_out
 from app.schemas.map import LayerOut
 
 router = APIRouter(prefix="/map", tags=["지도"])
-areas_router = APIRouter(tags=["지도"])  # 행정구역 검색은 /map 아래가 아니다(/admin-areas)
+areas_router = APIRouter(tags=["지도"])
 ENTITY_TYPES = (
     "village",
     "admin_village",
@@ -30,7 +27,6 @@ Viewer = require_roles("COMMANDER", "VIEWER", "REPORTER")
 
 
 def parse_bbox(value: str) -> tuple[float, float, float, float]:
-    """「min_lon,min_lat,max_lon,max_lat」(4326). 틀리면 422 INVALID_BBOX."""
     try:
         x1, y1, x2, y2 = (float(v) for v in value.split(","))
     except ValueError as exc:

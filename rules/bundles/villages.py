@@ -1,9 +1,3 @@
-"""`villages` 묶음: P8 안 마을을 구간별로, 현장 입력 · 합계, 경계만 걸친 마을.
-
-마을 = 법정리 한 줄 + 대피 대상 행정리 이름(불에 가까운 행정리만).
-행정리 인구는 공식 자료가 없어 리 인구를 집 수 비율로 나눈 추정값을 쓴다.
-"""
-
 from dataclasses import asdict
 from typing import Any
 
@@ -16,7 +10,6 @@ P5, P8 = 5, 8
 
 
 def admin_rows(ctx: Context, reached: Reached) -> list[dict[str, Any]]:
-    """대피 대상 행정리: 이름 · 구간 · 구역 주택 수 · 회관. 나눠 볼 수 없으면 빈 목록."""
     return [
         {
             "id": a.admin.id,
@@ -37,14 +30,11 @@ def _houses(reached: Reached) -> dict[str, Any]:
         "total": reached.houses,
         "p5": c[P5] if c else None,
         "p8": c[P8] if c else None,
-        # 판정은 리 경계 → 불에 가까운 행정리. 주택 수는 참고
         "by": "리 경계",
     }
 
 
 def _village(ctx: Context, reached: Reached) -> dict[str, Any]:
-    """마을 한 줄: 이름 · 읍면 · 시각 칸(구간 · from ~ until · 경과 · 밤) · 인구 · 주택 · 행정리 ·
-    현장 입력."""
     v = reached.village
     return {
         "id": v.id,
@@ -81,7 +71,6 @@ def _total(rows: list[dict[str, Any]]) -> dict[str, int]:
 
 
 def _unknown(ctx: Context) -> list[dict[str, str]]:
-    """모르는 칸: 장애인 · 어린이 인원 + 행정리로 나뉘었는데 구역 자료가 없는 리."""
     unknown = [{"field": "장애인 · 어린이 인원", "reason": "리 단위 자료 없음"}]
     for r in ctx.villages:
         if len(r.admin) >= 2 and not r.zoned:
@@ -91,25 +80,17 @@ def _unknown(ctx: Context) -> list[dict[str, str]]:
 
 
 def villages_bundle(ctx: Context) -> dict[str, Any]:
-    """`villages`: P8 안 마을을 구간별로. 닿는 순, 같으면 이름 순.
-
-    1. 마을마다 판정 P · 시각 칸(닿지 않으면 다가오는 거리) · 인구 · 주택 · 대피 대상 행정리 ·
-       현장 입력을 붙인다
-    2. 구간으로 나눈다: burning(P0) · p5(P1 ~ P5) · p8(P6 ~ P8)
-    3. 구간별 · 5시간 안(burning + p5) 마을 수 · 인구 합계
-    4. 경계만 걸친 마을(8시간 안 주택 없음)은 `edge`에 따로 — 대피 대상이 아니다
-    """
     groups: dict[Zone, list[dict[str, Any]]] = {z: [] for z in Zone}
     for r in ctx.villages:
-        groups[zone_of(r.p)].append(_village(ctx, r))  # 1 · 2
+        groups[zone_of(r.p)].append(_village(ctx, r))
     burning, p5, p8 = groups[Zone.BURNING], groups[Zone.P5], groups[Zone.P8]
-    edge = [_edge(ctx, e) for e in ctx.edge_villages]  # 4
+    edge = [_edge(ctx, e) for e in ctx.edge_villages]
     return {
         "burning": burning,
         "p5": p5,
         "p8": p8,
         "edge": edge,
-        "totals": {  # 3
+        "totals": {
             "burning": _total(burning),
             "p5": _total(p5),
             "within_p5": _total(burning + p5),

@@ -1,8 +1,3 @@
-"""Enum values stored as PostgreSQL ENUM types (상태값이 고정되면 ENUM).
-
-Member names are what the DB stores (e.g. ``COMMANDER``).
-"""
-
 import enum
 
 

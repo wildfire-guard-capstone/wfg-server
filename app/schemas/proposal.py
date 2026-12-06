@@ -1,6 +1,3 @@
-"""제안서 조회 DTO: 버전 목록 · 제안서 · 직전 버전 비교.
-값은 영문 코드(다른 API와 같음) — 화면 글자는 프론트가."""
-
 from typing import Any, Literal
 
 from pydantic import BaseModel
@@ -8,9 +5,8 @@ from pydantic import BaseModel
 from app.schemas.common import DateTimeOut, Id
 
 StageCode = Literal["INITIAL", "STAGE1", "STAGE2"]
-TriggerCode = Literal["PREDICTION", "CORRECTION"]  # 예측 갱신 · 상황 정정
-CategoryCode = Literal["IMMEDIATE", "STANDBY", "CONSULT", "REQUEST"]  # 즉시 · 대기 · 협의 · 요청
-# 생성 · 일부 생성 · 실패 · 재사용 · 해당 없음
+TriggerCode = Literal["PREDICTION", "CORRECTION"]
+CategoryCode = Literal["IMMEDIATE", "STANDBY", "CONSULT", "REQUEST"]
 StateCode = Literal["GENERATED", "PARTIAL", "FAILED", "REUSED", "NOT_TRIGGERED"]
 
 
@@ -18,13 +14,13 @@ class ProposalVersionOut(BaseModel):
     """버전 목록 한 줄(버전 하나)."""
 
     id: Id
-    version: str  # 「v1.2」
+    version: str
     trigger: TriggerCode
     created_at: DateTimeOut
     judged_stage: StageCode
     predicted_stage: StageCode
-    category_counts: dict[CategoryCode, int]  # 구분별 항목 수
-    changed_count: int | None  # 바로 앞 버전 대비 바뀐 항목 수. 첫 버전은 null
+    category_counts: dict[CategoryCode, int]
+    changed_count: int | None
 
 
 class EvidenceOut(BaseModel):
@@ -33,27 +29,24 @@ class EvidenceOut(BaseModel):
     doc_name: str | None
     section: str | None
     page: int | None
-    origin: str | None  # 판정 근거 · 검색
-    text: str | None  # 원문 전체
+    origin: str | None
+    text: str | None
 
 
 class SectionOut(BaseModel):
     title: str
-    # paragraph · list · table(rows = 열 순서 배열) · note · failed
-    # 소제목 형식: fact · reason(핵심 판단 근거) · basis(판단 근거) · detail(자세히 보기)
     blocks: list[dict[str, Any]]
-    kind: str | None = None  # 소제목 형식: facts(현황) · part(소제목) · notes(누락된 정보)
+    kind: str | None = None
 
 
 class ProposalItemOut(BaseModel):
-    item_code: str  # S1 ~ E6
+    item_code: str
     name: str
-    axis: Literal["SUPPRESSION", "EVACUATION"]  # 진화 · 대피
+    axis: Literal["SUPPRESSION", "EVACUATION"]
     state: StateCode
     categories: list[CategoryCode]
-    finding: str  # 판정 한 줄
-    withheld: list[dict[str, Any]] | None = None  # 엔진이 판단하지 않은 것
-    # 변경 · 같음(표현만 바뀐 것 포함) · 신규. 첫 버전 · 해당 없음이면 null
+    finding: str
+    withheld: list[dict[str, Any]] | None = None
     change_type: Literal["CHANGED", "SAME", "NEW"] | None
     sections: list[SectionOut]
     evidence: list[EvidenceOut]
@@ -66,7 +59,7 @@ class ProposalOut(BaseModel):
     version: str
     trigger: TriggerCode
     created_at: DateTimeOut
-    base_at: DateTimeOut  # 예측 기준 시각(화선 관측 시각)
+    base_at: DateTimeOut
     prediction_id: Id
     judged_stage: StageCode
     predicted_stage: StageCode
@@ -84,7 +77,7 @@ class ParagraphSide(BaseModel):
 
 
 class ProposalChangeOut(BaseModel):
-    change: Literal["ADDED", "REMOVED", "MODIFIED"]  # 새 · 없어진 · 바뀐 제안
+    change: Literal["ADDED", "REMOVED", "MODIFIED"]
     topic: str | None
     before: ParagraphSide | None
     after: ParagraphSide | None
@@ -98,12 +91,12 @@ class RowsDiff(BaseModel):
 class ItemDiffOut(BaseModel):
     item_code: str
     name: str
-    change: Literal["CHANGED", "NEW", "REMOVED"]  # 변경 · 신규 · 빠짐
-    categories: Pair  # 신규면 before null, 빠짐이면 after null
-    finding: Pair | None  # 같으면 null
-    proposals: list[ProposalChangeOut]  # 바뀐 제안만
-    rows: RowsDiff  # 목록 · 표 · ※ 줄
-    note: str | None  # 이번 버전에서 실패했으면 그 안내
+    change: Literal["CHANGED", "NEW", "REMOVED"]
+    categories: Pair
+    finding: Pair | None
+    proposals: list[ProposalChangeOut]
+    rows: RowsDiff
+    note: str | None
 
 
 class DiffCounts(BaseModel):
@@ -121,6 +114,6 @@ class ProposalDiffOut(BaseModel):
     created_at: DateTimeOut
     cause: str | None
     counts: DiffCounts | None
-    items: list[ItemDiffOut]  # 바뀐 항목만, S1 → E6
+    items: list[ItemDiffOut]
     wording_only_items: list[str]
     same_items: list[str]

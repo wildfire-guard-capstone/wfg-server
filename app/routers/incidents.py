@@ -1,6 +1,3 @@
-"""산불 목록 · 보고 · 상세 · 종료,
-화선 버전 목록 · 실측 화선 보고 · 현재 실측 화선 정정."""
-
 import hashlib
 import json
 from datetime import UTC, datetime
@@ -35,7 +32,6 @@ from app.services import operations
 
 router = APIRouter(prefix="/incidents", tags=["산불 · 보고"])
 Reader = require_roles("COMMANDER", "VIEWER", "REPORTER")
-# 산불 목록만 관리자도: 자원을 「투입」으로 바꿀 때 진행 중 산불을 고른다
 Lister = require_roles("COMMANDER", "VIEWER", "REPORTER", "ADMIN")
 Reporter = require_roles("REPORTER")
 Commander = require_roles("COMMANDER")
@@ -43,7 +39,6 @@ IncidentId = Annotated[int, Path(gt=0)]
 
 
 def load_incident(db: Session, user: User, incident_id: int) -> Incident:
-    """산불을 읽고 관할을 확인한다. 없거나 관할 밖이면 404(범위 밖은 숨김)."""
     incident = db.get(Incident, incident_id)
     if incident is None:
         raise not_found("산불을 찾을 수 없습니다.")
@@ -53,7 +48,6 @@ def load_incident(db: Session, user: User, incident_id: int) -> Incident:
 
 
 def _refs(db: Session, incident: Incident) -> dict:
-    """현재 화선 · 최신 예측 · 제안 참조와 갱신 안내 값."""
     perimeter = incidents.current_perimeter(db, incident.id)
     latest = incidents.latest_prediction(db, incident.id)
     proposal = incidents.latest_proposal(db, incident.id)
@@ -65,7 +59,6 @@ def _refs(db: Session, incident: Incident) -> dict:
         "latest_proposal_id": proposal.id if proposal else None,
         "needs_reprediction": latest is None or perimeter.version_no > latest[1],
         "proposal_stale": stale,
-        # 동시 수정 방지 토큰. 지금은 최신 정정 id
         "situation_revision": incidents.situation_revision(db, incident.id),
     }
 
@@ -211,7 +204,7 @@ def report_incident(
             request_hash=request_hash,
             intake_records=[(r.org_name, r.received_at, r.channel) for r in body.intake_records],
         )
-    except IntegrityError:  # 같은 번호가 거의 동시에 두 번 → 먼저 저장된 것을 돌려줌
+    except IntegrityError:
         db.rollback()
         done = _replayed(db, user.id, idempotency_key, request_hash) if idempotency_key else None
         if done is None:
@@ -236,7 +229,6 @@ def _hash(body: IncidentCreateIn) -> str:
 
 
 def _replayed(db: Session, user_id: int, key: str, request_hash: str) -> Incident | None:
-    """같은 번호로 이미 만든 산불. 본문이 다르면 409(앱이 번호를 잘못 다시 씀)."""
     done = incidents.reported_with_key(db, user_id, key)
     if done is not None and done.request_hash != request_hash:
         raise ApiError(409, "IDEMPOTENCY_KEY_REUSED", "같은 요청 번호로 다른 내용을 보냈습니다.")
@@ -266,7 +258,7 @@ def end_incident(
     incident.ended_at = datetime.now(UTC)
     incident.ended_by = user.id
     released = resources.release_linked(db, incident_id)
-    for r in released:  # 자원 이력은 관리자 수정과 같은 이름(RESOURCE_UPDATED)에 op로 구분
+    for r in released:
         event_logs.add(
             db,
             "RESOURCE_UPDATED",
@@ -310,11 +302,10 @@ def list_perimeters(
     return ok(request, page)
 
 
-FUTURE_SLACK_S = 300  # 관측 시각이 지금보다 이만큼 넘게 미래면 거절(기기 시계 차이는 허용)
+FUTURE_SLACK_S = 300
 
 
 def _reject_future(observed_at: datetime) -> None:
-    """화선 보고 · 정정 공통: 5분 넘게 미래인 관측 시각은 거절."""
     if (observed_at - datetime.now(UTC)).total_seconds() > FUTURE_SLACK_S:
         raise ApiError(
             422,
@@ -325,8 +316,6 @@ def _reject_future(observed_at: datetime) -> None:
 
 
 def _checked_perimeter(db: Session, incident: Incident, geometry: dict, observed_at: datetime):
-    """새 화선 도형 · 관측 시각 검사: 면(Polygon · MultiPolygon) · 올바른 도형, 현재 화선보다
-    앞선 시각이나 미래 시각은 거절(예측 0시가 거꾸로 가지 않게)."""
     geom = to_multipolygon(from_geojson(geometry, ("Polygon", "MultiPolygon"), "geometry"))
     current = incidents.current_perimeter(db, incident.id)
     if observed_at < current.observed_at:

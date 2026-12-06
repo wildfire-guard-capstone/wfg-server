@@ -1,9 +1,3 @@
-"""AI 어시스턴트 · 상황 정정 요청 본문.
-
-응답은 서비스(app/services/assistant.py)가 DTO 꼴의 dict로 만든다: ANSWER(QaMessage) ·
-CORRECTION_PREVIEW · UNSUPPORTED, Correction.
-"""
-
 import re
 
 from pydantic import Field, field_validator
@@ -15,8 +9,8 @@ ITEM_CODE = re.compile(r"^[SE][1-7]$")
 
 class AssistantMessageIn(In):
     input_text: str = Field(min_length=1, max_length=2000)
-    proposal_id: int | None = Field(None, gt=0)  # 질문할 때 보고 있던 제안서(없으면 최신)
-    item_code: str | None = Field(None, max_length=10)  # 「이 항목 질문」
+    proposal_id: int | None = Field(None, gt=0)
+    item_code: str | None = Field(None, max_length=10)
 
     @field_validator("input_text")
     @classmethod

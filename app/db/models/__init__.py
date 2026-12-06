@@ -1,9 +1,3 @@
-"""ORM models for the 17 tables of the DB design + admin_villages(행정리)
-+ intake_records(기관별 접수 기록).
-
-Importing this package registers every table on ``Base.metadata``.
-"""
-
 from app.db.models.account import EventLog, User
 from app.db.models.geo import AdminArea, AdminVillage, Facility, MapFeature, Village
 from app.db.models.handling import QaMessage, SituationCorrection

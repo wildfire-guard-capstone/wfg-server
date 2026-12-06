@@ -1,5 +1,3 @@
-"""진화자원 — 전산 관리자가 관리하는 기지와 헬기·차량."""
-
 from typing import Any
 
 from geoalchemy2 import WKBElement
@@ -13,14 +11,11 @@ from app.db.models.enums import ResourceKind, ResourceStatus
 
 
 class ResourceBase(Base):
-    """헬기·차량이 소속된 기지 1곳. 관할 / 응원은 ``coverage_area_ids``로 판정."""
-
     __tablename__ = "resource_bases"
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     name: Mapped[str] = mapped_column(String(100), unique=True)
     org_type: Mapped[str] = mapped_column(String(20))
-    # Unknown for some leased-helicopter bases.
     geom: Mapped[WKBElement | None] = geometry("POINT", nullable=True)
     coverage_area_ids: Mapped[list[int]] = mapped_column(
         ARRAY(BigInteger), nullable=False, server_default=text("'{}'")
@@ -28,8 +23,6 @@ class ResourceBase(Base):
 
 
 class Resource(Base):
-    """헬기·차량 1대. 투입되면 ``deployed_incident_id``로 산불에 연결된다."""
-
     __tablename__ = "resources"
     __table_args__ = (
         CheckConstraint(

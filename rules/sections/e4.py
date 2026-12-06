@@ -1,9 +1,3 @@
-"""E4 섹션: E4 입력을 보고 LLM 입력의 `sections`를 만든다.
-
-판정하지 않는다. 마을 시설 = 「먼저 모일 곳」, 거점 시설 = 「머물 곳」은 이름 바꾸기다.
-블록은 그 마을 · 도로가 있을 때만 넣는다.
-"""
-
 from typing import Any
 
 from rules.items.names import when
@@ -21,7 +15,6 @@ def _sites(sites: list[dict[str, Any]]) -> str:
 
 
 def _row(r: dict[str, Any]) -> dict[str, Any]:
-    """「**괴산리(괴산1리)** 40명 · 19:00에 불이 0.2 km까지 접근: 먼저 모일 곳 … · 머물 곳 …」."""
     people = f"{r['people']:,}명"
     if r["zone"] == "p8" and r["elderly"] is not None:
         people += f" · 65세 이상 {r['elderly']:,}명"
@@ -51,17 +44,11 @@ def _action(n: int, topic: str, use: list[str], anchors: list[str], **extra: Any
 
 
 def e4_sections(e4: dict[str, Any]) -> dict[str, Any]:
-    """E4 입력으로 섹션을 만든다.
-
-    1. 「1. 대피소 지정」: 위험구역 마을이 있으면 a1 + 목록, 잠재 위험구역 마을이 있으면 a2 + 목록,
-       ※ 8시간 안 대피소 수 · 개방 여부 확인
-    2. 「2. 관련 통제」: 도로 구간이 있으면 a3(세부는 E6)
-    """
     f = e4["facts"]
     risk = [r for r in f["shelters"] if r["zone"] != "p8"]
     potential = [r for r in f["shelters"] if r["zone"] == "p8"]
     sections = []
-    if f["shelters"]:  # 1
+    if f["shelters"]:
         blocks: list[dict[str, Any]] = []
         if risk:
             blocks.append(_action(1, "위험구역 마을 대피소", ["shelters"], ["p.79"]))
@@ -97,7 +84,7 @@ def e4_sections(e4: dict[str, Any]) -> dict[str, Any]:
         text = f"{head} 대피소의 실제 개방 여부와 남은 수용 인원은 확인이 필요합니다."
         blocks.append({"type": "note", "writer": "조립기", "text": text})
         sections.append({"title": "1. 대피소 지정", "blocks": blocks})
-    if f["roads"]:  # 2
+    if f["roads"]:
         sections.append(
             {
                 "title": "2. 관련 통제",

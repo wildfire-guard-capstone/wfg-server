@@ -1,15 +1,4 @@
 # ruff: noqa: E501
-"""어시스턴트 도구: 질문에 답할 재료를 꺼낸다. LLM은 도구 이름 · 인자만 고르고(plan.py), 값은 여기서 읽는다.
-
-도구는 두 가지를 돌려준다.
-- 상황 값(Fact): 규칙 엔진 묶음(proposals.context) · 지금 상황(incidents.situation) · 제안서 항목에서 읽은 값.
-  `ref`는 자료 경로(답변의 data_refs)다. 예: context.area.slices[p=5].ha · situation.deployed.helicopter.total
-- 근거 문서(chunk): 제안서 항목이 인용한 원문, 규칙 엔진 판정 근거, 근거 검색(RAG) 결과.
-
-도구는 값을 계산하거나 판정하지 않는다(판정은 규칙 엔진). 없는 값은 「모름」 Fact로 이유와 함께 넘긴다
-— 그래야 LLM이 「~ 정보가 없어」라고 근거 있게 답한다(근거 부족 규칙).
-"""
-
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -30,10 +19,10 @@ from rules.items.names import village_label
 
 @dataclass(frozen=True)
 class Fact:
-    ref: str  # 자료 경로(data_ref)
+    ref: str
     label: str
     value: str
-    text: str = ""  # 규칙 모드(LLM 없음) 문장. 비면 「label은 value입니다.」
+    text: str = ""
 
     def sentence(self) -> str:
         if self.text:
@@ -47,10 +36,8 @@ class ToolResult:
     title: str
     facts: list[Fact] = field(default_factory=list)
     chunks: list[dict[str, Any]] = field(default_factory=list)
-    note: str = ""  # 도구가 할 말(예: 예측 전이라 값 없음)
+    note: str = ""
 
-
-# 표기
 
 _DIGIT_BATCHIM = set("013678")
 
@@ -70,7 +57,6 @@ def josa(word: str, with_b: str, without_b: str) -> str:
 
 
 def num(x: Any) -> str:
-    """48.5 → 48.5, 723.0 → 723, 1234 → 1,234."""
     if x is None:
         return "알 수 없음"
     if isinstance(x, float) and x.is_integer():
@@ -96,7 +82,6 @@ ZONE = {
 
 
 def reach(x: dict[str, Any]) -> str:
-    """도달 시각 표기: 지금(이미 닿음) · 15:50~16:50(밤). 닿지 않고 다가오기만 하면 거리."""
     if x.get("until") == "지금" or x.get("zone") == "burning":
         out = "지금(이미 닿음)"
     elif x.get("touched") is False:
@@ -126,12 +111,10 @@ def field_text(f: dict[str, Any]) -> str:
 
 
 def admin_of(v: dict[str, Any]) -> list[str]:
-    """마을 줄의 대피 대상 행정리 이름(묶음 줄의 admin_villages). 없으면 빈 목록."""
     return [a["name"] if isinstance(a, dict) else a for a in v.get("admin_villages") or []]
 
 
 def vlabel(v: dict[str, Any]) -> str:
-    """「안평면 신안리(신안1리)」 — 줄은 법정리, 대피 대상 행정리를 괄호로(제안서와 같은 꼴)."""
     return f"{v.get('emd', '')} {village_label(v['name'], admin_of(v))}".strip()
 
 
@@ -140,13 +123,11 @@ def plain(text: str) -> str:
 
 
 def unknowns(ref: str, entries: list[dict[str, Any]] | None) -> list[Fact]:
-    """엔진 묶음의 unknown · withheld(빠진 정보와 이유) → 「모름」 Fact."""
     out = []
     for i, u in enumerate(entries or []):
         what, why = u.get("field", ""), u.get("reason", "")
         if not what:
             continue
-        # 엔진 이유의 개발 말투(「MVP에서 제외」 등)를 답에 맞는 말로 바꾼다
         why = re.sub(r"MVP\s?(?:에서)?\s?제외", "이 시스템이 판단에 쓰지 않음", why)
         why = why.replace("하지 않음(후보만 보여 줌)", "시스템은 후보만 보여 주고 정하지 않음")
         text = f"{what} 정보는 없습니다({why})." if why else f"{what} 정보는 없습니다."
@@ -170,12 +151,7 @@ def _no_proposal(name: str, title: str) -> ToolResult:
     return ToolResult(name, title, facts=[NO_PROPOSAL])
 
 
-# 도구
-
-
 class ToolBox:
-    """도구 모음. evidence = 근거 서버 클라이언트(agent.clients.Evidence), 없으면 검색 도구는 빈 결과."""
-
     def __init__(self, ctx: Context, evidence: Any | None = None, k: int = 4):
         self.ctx, self.evidence, self.k = ctx, evidence, k
 
@@ -185,7 +161,6 @@ class ToolBox:
             return ToolResult(name, name, note=f"모르는 도구: {name}")
         return spec.fn(self, (arg or "").strip())
 
-    # 근거 원문: 제안서가 인용한 것 → 없으면 근거 서버에서
     def basis_chunks(self, ids: list[str], origin: str = "판정 근거") -> list[dict[str, Any]]:
         out, missing = [], []
         for i in dict.fromkeys(ids or []):
@@ -204,7 +179,7 @@ class ToolBox:
 
             try:
                 got, _ = self.evidence.fetch(expand_pages(missing))
-            except Exception:  # noqa: BLE001 — 근거 서버가 없으면 인용 원문만으로
+            except Exception:  # noqa: BLE001
                 got = []
             for c in got:
                 out.append({**c, "origin": origin, "label": cite.label(c)})
@@ -213,7 +188,6 @@ class ToolBox:
             uniq.setdefault(c["chunk_id"], c)
         return list(uniq.values())
 
-    # 1. 개요
     def overview(self, arg: str) -> ToolResult:
         ctx, r = self.ctx, ToolResult("overview", "산불 개요")
         inc = ctx.incident
@@ -275,7 +249,6 @@ class ToolBox:
             )
         return r
 
-    # 2. 대응단계 · 지휘권
     def stage(self, arg: str) -> ToolResult:
         ctx = self.ctx
         if not ctx.has_proposal:
@@ -348,7 +321,6 @@ class ToolBox:
                         nxt["title"] + (f"(사유: {reasons})" if reasons else ""),
                     )
                 )
-            # 지휘권자가 올라가는 구간 시각 — 없으면 LLM이 「5시간 뒤 이관」으로 지어낸다
             for i, s in enumerate(cm.get("steps") or []):
                 why = " · ".join(x.get("text", "") for x in s.get("reasons") or [] if x.get("text"))
                 when = (
@@ -367,7 +339,6 @@ class ToolBox:
         r.chunks = self.basis_chunks((st.get("basis") or []) + (cm.get("basis") or []))
         return r
 
-    # 3. 확산
     def spread(self, arg: str) -> ToolResult:
         ctx = self.ctx
         if not ctx.has_proposal:
@@ -413,7 +384,6 @@ class ToolBox:
         r.facts += unknowns("context.area.unknown", area.get("unknown"))
         return r
 
-    # 4. 기상
     def weather(self, arg: str) -> ToolResult:
         ctx = self.ctx
         if not ctx.has_proposal:
@@ -462,7 +432,6 @@ class ToolBox:
         r.facts += unknowns("context.weather.unknown", w.get("unknown"))
         return r
 
-    # 5. 진화자원
     def resources(self, arg: str) -> ToolResult:
         ctx = self.ctx
         r = ToolResult("resources", "진화자원 투입 · 동원 범위")
@@ -471,7 +440,6 @@ class ToolBox:
             g = dep.get(group)
             if not g:
                 continue
-            # 합계만 보고된 남는 몫도 미상 · 기타로 보인다(엔진 입력과 같은 규칙)
             by = " · ".join(
                 f"{labels[k]} {num(v)}" for k in labels if (v := slot_value(g, group, k))
             )
@@ -543,7 +511,6 @@ class ToolBox:
             r.chunks = self.basis_chunks(mob["basis"])
         return r
 
-    # 6. 마을 목록
     def villages(self, arg: str) -> ToolResult:
         ctx = self.ctx
         if not ctx.has_proposal:
@@ -571,7 +538,7 @@ class ToolBox:
                 )
             )
         edge = _b(ctx, "villages").get("edge") or []
-        if edge:  # 리 경계만 걸치고 8시간 안 주택이 없는 리 — 대피 대상에서 뺐음을 알린다
+        if edge:
             r.facts.append(
                 Fact(
                     "context.villages.edge",
@@ -579,8 +546,6 @@ class ToolBox:
                     " · ".join(f"{e.get('emd', '')} {e['name']}".strip() for e in edge),
                 )
             )
-        # 「다음은 어디를 대피시켜야 해?」에 이미 불이 닿았고 대피 보고 없는 마을을 건너뛰지 않게
-        # 대피명령 · 대피 보고가 없는 마을을 불이 닿는 순서로 시스템이 줄 세워 준다
         order = {"burning": 0, "p5": 1, "p8": 2}
         handled = ("evacuated", "evac_order", "pre_evac_done")
         waiting = sorted(
@@ -610,12 +575,9 @@ class ToolBox:
         r.facts += unknowns("context.villages.unknown", _b(ctx, "villages").get("unknown"))
         return r
 
-    # 7. 마을 하나
     def find_villages(self, name: str) -> list[dict[str, Any]]:
-        """이름(「괴산리」 · 「괴산」 · 「안평면 괴산리」 · 행정리 「괴산1리」)으로 엔진 마을 → 마을 목록 순으로 찾는다.
-        판정은 법정리 단위라 행정리 이름은 법정리로 찾는다(정정의 correction.resolve와 같게)."""
         name = re.sub(r"\s+", " ", name or "").strip()
-        name = re.sub(r"([가-힣])\s?\d{1,2}\s?리$", r"\1리", name)  # 괴산1리 · 괴산 1리 → 괴산리
+        name = re.sub(r"([가-힣])\s?\d{1,2}\s?리$", r"\1리", name)
         emd = None
         m = re.match(r"([가-힣]+[읍면동])\s+([가-힣]+)", name)
         if m:
@@ -638,7 +600,7 @@ class ToolBox:
         hits = self.find_villages(arg)
         if not hits:
             name = arg if arg.endswith("리") else arg + "리"
-            if ctx.has_proposal:  # 범위 밖이라는 것도 근거 있는 답이다
+            if ctx.has_proposal:
                 r.facts.append(
                     Fact(
                         f"context.villages[{name}]",
@@ -666,7 +628,7 @@ class ToolBox:
                         ZONE.get(z["zone"], z["zone"]),
                     )
                 )
-                if admin_of(z):  # 대피 대상 행정리(인구는 집 수 비율로 나눈 추정)
+                if admin_of(z):
                     r.facts.append(
                         Fact(
                             f"context.villages.{z['zone']}[{vid}].admin_villages",
@@ -750,7 +712,6 @@ class ToolBox:
                 )
         return r
 
-    # 8. 대피소
     def shelters(self, arg: str) -> ToolResult:
         ctx = self.ctx
         if not ctx.has_proposal:
@@ -790,7 +751,6 @@ class ToolBox:
         r.chunks = self.basis_chunks(sh.get("basis") or [])
         return r
 
-    # 9. 취약시설 · 보호 시설 · 주택
     def facilities(self, arg: str) -> ToolResult:
         ctx = self.ctx
         if not ctx.has_proposal:
@@ -811,7 +771,6 @@ class ToolBox:
                 Fact(
                     "context.vulnerable.in_range",
                     "대피 대상 취약시설",
-                    # 「없음」만 주면 「취약시설은 정보가 없습니다」로 읽으므로 범위와 수를 함께 쓴다
                     "8시간 뒤 불에서 1 km 안에 든 곳 없음(요양원 · 병원 · 학교 등 0곳)",
                     "8시간 뒤 불에서 1 km 안에 취약시설은 없습니다.",
                 )
@@ -866,7 +825,6 @@ class ToolBox:
         r.facts += unknowns("context.protected.unknown", pr.get("unknown"))
         return r
 
-    # 10. 도로
     def roads(self, arg: str) -> ToolResult:
         ctx = self.ctx
         if not ctx.has_proposal:
@@ -877,7 +835,7 @@ class ToolBox:
             name = s.get("ref") or s.get("road") or "도로"
             police = (s.get("police") or {}).get("name")
             km = s.get("km")
-            inside = ""  # 0.1 km 미만은 「범위 안 0 km」 대신 가장자리에 걸친 것으로 쓴다
+            inside = ""
             if isinstance(km, int | float):
                 inside = (
                     f" · 범위 안 {num(km)} km"
@@ -903,7 +861,6 @@ class ToolBox:
         r.facts += unknowns("context.roads.unknown", rd.get("unknown"))
         return r
 
-    # 11. 재난문자 · 방송
     def alerts(self, arg: str) -> ToolResult:
         ctx = self.ctx
         r = ToolResult("alerts", "재난문자 · 방송 전파")
@@ -919,7 +876,6 @@ class ToolBox:
             r.note = "예측 전이라 전파 대상 읍면 제안은 없습니다."
             return r
         al = _b(ctx, "alerts")
-        # Set도 문자 · 방송 대상임을 값에 밝힌다(「Set 단계이므로 재난문자 대상이 아닙니다」로 답하지 않게)
         lv = {
             "go": "대피(Go) 단계 — 대피하라고 알림",
             "set": "대피 준비(Set) 단계 — 대피를 준비하라고 알림",
@@ -952,7 +908,6 @@ class ToolBox:
         r.chunks = self.basis_chunks(al.get("basis") or [])
         return r
 
-    # 12. 관서
     def agencies(self, arg: str) -> ToolResult:
         ctx = self.ctx
         if not ctx.has_proposal:
@@ -978,7 +933,6 @@ class ToolBox:
         r.facts += unknowns("context.agencies.unknown", ag.get("unknown"))
         return r
 
-    # 13. 제안서 항목 하나
     def item(self, arg: str) -> ToolResult:
         ctx = self.ctx
         code = (arg or "").upper()
@@ -1015,8 +969,6 @@ class ToolBox:
                     f"{code} {name} 판정: {d['finding']}.",
                 )
             )
-        # 판정 자료: 「이 항목은 왜 …」에 판정 한 줄 · 제안 문장만 가면 이유(요소별 기준 · 넘는 때)를
-        # 못 대므로 이 항목을 판정한 엔진 묶음 도구를 질문 말 · 묻는 것과 상관없이 늘 함께 싣는다(도구 호출 수를 쓰지 않음).
         judged_chunks: list[dict[str, Any]] = []
         for tool in JUDGED_BY.get(code, ()):
             sub = TOOLS[tool].fn(self, "")
@@ -1027,7 +979,7 @@ class ToolBox:
             "list": 0,
             "table": 0,
             "note": 0,
-        }  # 블록 종류마다 번호(경로가 겹치지 않게)
+        }
         for s in it.get("sections") or []:
             title = f" · {s['title']}" if s.get("title") else ""
             for b in s.get("blocks", []):
@@ -1082,7 +1034,7 @@ class ToolBox:
             None,
             "",
             "ok",
-        ):  # 정상이면 알릴 것이 없다
+        ):
             r.facts.append(
                 Fact(
                     f"items.{code}.state",
@@ -1091,7 +1043,6 @@ class ToolBox:
                 )
             )
         r.facts += unknowns(f"items.{code}.withheld", d.get("withheld"))
-        # 근거: 제안이 인용한 원문 → 판정 묶음의 근거 → 엔진 항목의 판정 근거 쪽(rule_basis, 앞 3개 — 검색 조각 자리를 남김)
         basis = self.basis_chunks((d.get("rule_basis") or [])[:3]) if d.get("rule_basis") else []
         uniq: dict[str, dict[str, Any]] = {}
         for c in list(it.get("evidence") or []) + judged_chunks + basis:
@@ -1099,7 +1050,6 @@ class ToolBox:
         r.chunks = list(uniq.values())
         return r
 
-    # 14. 제안서 전체
     def proposal(self, arg: str) -> ToolResult:
         ctx = self.ctx
         if not ctx.has_proposal:
@@ -1137,14 +1087,11 @@ class ToolBox:
             )
         return r
 
-    # 15. 바뀐 것
     def changes(self, arg: str) -> ToolResult:
         ctx = self.ctx
         r = ToolResult("changes", "직전 제안서 대비 변경 · 최근 정정")
         prev = ctx.previous
         if ctx.has_proposal and prev:
-            # 앱은 제안서 비교 API와 같은 「변경」 판단을 넣어 준다(표현만 바뀐 것은 변경 아님).
-            # 없으면(CLI 등) 문장 · 구분을 그대로 비교한다
             kinds = prev.get("changes") or self._text_changes(prev)
             ver = prev.get("version")
             for code in [c for c in ITEM_NAMES if c in kinds]:
@@ -1204,7 +1151,6 @@ class ToolBox:
         return r
 
     def _text_changes(self, prev: dict[str, Any]) -> dict[str, str]:
-        """{코드: NEW · REMOVED · CHANGED} — 문장 · 구분이 다르면 CHANGED(앱 판단이 없을 때만)."""
         before = {i["item_code"]: i for i in prev.get("items", [])}
         now = {i["item_code"]: i for i in self.ctx.items}
         out = {}
@@ -1218,7 +1164,6 @@ class ToolBox:
                 out[code] = "CHANGED"
         return out
 
-    # 16. 근거 검색
     def search(self, arg: str) -> ToolResult:
         r = ToolResult("search", f"근거 검색: {arg}")
         if not arg:
@@ -1236,7 +1181,6 @@ class ToolBox:
 
 
 def change_label(ch: dict[str, Any]) -> str:
-    """정정 변경 1건 → 사람이 읽는 말(확인 카드 · 이력)."""
     item, before, after = ch.get("item", ""), ch.get("before"), ch.get("after")
     if ch.get("target") == "village":
         what = {
@@ -1260,7 +1204,7 @@ def change_label(ch: dict[str, Any]) -> str:
 class ToolSpec:
     fn: Callable[[ToolBox, str], ToolResult]
     desc: str
-    arg: str = ""  # 인자 설명(없으면 인자 없음)
+    arg: str = ""
 
 
 TOOLS: dict[str, ToolSpec] = {
@@ -1323,18 +1267,17 @@ TOOLS: dict[str, ToolSpec] = {
     ),
 }
 
-# 항목 → 그 항목을 판정한 엔진 묶음 도구(규칙 엔진 12항목, rules/items/*.py가 읽는 묶음). item 도구가 늘 함께 싣는다
 JUDGED_BY: dict[str, tuple[str, ...]] = {
-    "S1": ("stage",),  # now · p5 · change · area · commander
-    "S2": ("villages", "facilities"),  # life · houses · power · substations · temple · heritage
-    "S3": ("resources",),  # deployed · scope · available_now · added_at_p5
-    "S4": ("weather",),  # sun · now · wind · max
-    "S5": ("resources", "weather"),  # crew · front · wind
+    "S1": ("stage",),
+    "S2": ("villages", "facilities"),
+    "S3": ("resources",),
+    "S4": ("weather",),
+    "S5": ("resources", "weather"),
     "S6": ("agencies",),
-    "E1": ("villages",),  # zones
-    "E2": ("villages",),  # immediate · pre_evac · sunset
-    "E3": ("facilities",),  # vulnerable immediate · pre_evac
-    "E4": ("shelters", "roads"),  # shelters · excluded_in_p8 · roads
-    "E5": ("alerts",),  # areas · removed · alert_log
+    "E1": ("villages",),
+    "E2": ("villages",),
+    "E3": ("facilities",),
+    "E4": ("shelters", "roads"),
+    "E5": ("alerts",),
     "E6": ("agencies",),
 }

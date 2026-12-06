@@ -1,6 +1,4 @@
 # ruff: noqa: E501
-"""대응 제안 생성: 항목마다 (조건별 입력) → 근거 검색 → EXAONE → 생성 뒤 단계 → (최대 2회 다시) → 조립."""
-
 import hashlib
 import json
 from concurrent.futures import ThreadPoolExecutor
@@ -13,9 +11,8 @@ from agent.prompt import FACT_STEPS
 FAILED_TEXT = (
     "검사를 통과한 제안이 없어 이 항목의 제안은 표시하지 않았습니다(이벤트 로그: 근거 부족)."
 )
-ATTEMPTS = 3  # 처음 + 다시 쓰기 2회(세 조건 같음)
-FACT_KEY = -2  # 검사 결과에서 상황 · 상태 · 판단 문제의 자리
-# 다시 쓴 제안이 앞 시도의 같은 자리 제안보다 자료 값(이름 · 시각 · 수)을 이만큼 넘게 잃으면 한 번 더 쓰게 한다(C3, 값 대조의 일부)
+ATTEMPTS = 3
+FACT_KEY = -2
 LOST_MIN, LOST_SHARE = 3, 0.5
 NO_ALLOWED: tuple[set[str], set[str], str] = (set(), set(), "")
 
@@ -26,7 +23,6 @@ def lost_values(
     allowed: tuple[set[str], set[str], str],
     names: set[str],
 ) -> dict[int, list[str]]:
-    """제안 번호 → 앞 시도의 같은 자리(번호) 제안에 있던 자료 값 가운데 이번에 사라진 것(많이 잃었을 때만)."""
     out: dict[int, list[str]] = {}
     for i, p in enumerate(props):
         before = history.get(str(i), set())
@@ -39,13 +35,11 @@ def lost_values(
 
 
 def input_key(msgs: list[dict[str, str]]) -> str:
-    """보낸 메시지(지시문 + 입력) 전문의 해시. 같으면 직전 제안서의 제안을 다시 쓴다."""
     raw = json.dumps(msgs, ensure_ascii=False, sort_keys=True)
     return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:16]
 
 
 def with_citation(text: str, chunks: list[dict[str, Any]], see: str | None = None) -> str:
-    """「…하십시오.」 + 근거 → 「…하십시오 [p.79·95].」(+ 「세부 내용은 S6 참조.」)"""
     mark = cite.render(chunks)
     body = text.rstrip()
     if body.endswith("."):
@@ -57,13 +51,12 @@ def with_citation(text: str, chunks: list[dict[str, Any]], see: str | None = Non
 
 
 def _para(p: dict[str, Any], by_id: dict[str, dict[str, Any]]) -> dict[str, Any]:
-    """제안 하나 → paragraph 블록. 여러 블록이 이어져 네 번째 문단(제안)이 된다."""
     chunks = [by_id[e] for e in p.get("evidence") or [] if e in by_id]
     return {
         "type": "paragraph",
         "category": p["category"],
         "text": with_citation(p["text"], chunks),
-        "body": with_citation(p["text"], []),  # 화면 본문(근거 표기 없음) — 근거는 마우스를 올리면
+        "body": with_citation(p["text"], []),
         "cite": cite.render(chunks),
         "action_text": p["text"],
         "evidence": p.get("evidence") or [],
@@ -74,7 +67,6 @@ def _para(p: dict[str, Any], by_id: dict[str, dict[str, Any]]) -> dict[str, Any]
 
 
 def fact_blocks(facts: dict[str, str] | None) -> list[dict[str, Any]]:
-    """상황 · 상태 · 판단 → fact 블록(빈 단계는 뺀다). step = situation · status · judgment."""
     return [
         {"type": "fact", "step": step, "text": facts[step], "source": "llm"}
         for step in FACT_STEPS
@@ -90,11 +82,6 @@ def assemble(
     facts: dict[str, str] | None = None,
     with_rules: bool = True,
 ) -> dict[str, Any]:
-    """네 단계 (+ C3 판정 자료) → 화면용 항목.
-
-    첫 섹션(제목 없음) = 상황 · 상태 · 판단 fact 블록 → 제안 paragraph 블록(LLM이 쓴 순서).
-    with_rules(C3)면 규칙 엔진 섹션의 목록 · 표 · ※(판정 자료)를 그 소제목(없으면 「판정 자료」)으로 그 아래에 둔다.
-    C1 · C2는 규칙층을 쓰지 않으므로 판정 자료 · finding · withheld를 넣지 않는다."""
     paras = [_para(p, by_id) for p in proposals]
     rest_sections = []
     if with_rules:
@@ -137,12 +124,6 @@ def assemble_parts(
     state: str,
     facts: dict[str, str] | None = None,
 ) -> dict[str, Any]:
-    """소제목 형식(BLUF, C3) → 화면용 항목.
-
-    sections = [현황(kind facts: 상황 · 상태 · 파악 fact 블록)] + 보이는 소제목마다 [kind part: 핵심 판단 근거(reason) →
-    제안(paragraph, part 칸) → 판단 근거(basis, 이름표 뗀 문장) → 자세히 보기(detail, show_detail일 때만)] + [kind notes: ※ 안내
-    — 화면 「누락된 정보」]. paragraph 블록은 기본 꼴에 part 칸만 더해 비교 · 어시스턴트 · 보고서가 그대로 읽는다.
-    출처 목록(evidence)은 화면 번호 순서(제안 → 판단 근거)대로 처음 나온 차례."""
     sections: list[dict[str, Any]] = [{"title": "", "kind": "facts", "blocks": fact_blocks(facts)}]
     cited: dict[str, None] = {}
     later: list[str] = []
@@ -173,8 +154,6 @@ def assemble_parts(
                 }
             )
         if p.detail:
-            # 자세히 보기는 늘 담고 보일지(show)만 LLM이 정한다 — 버전 비교(proposal_compare)가 규칙 엔진 자료를 LLM 선택과
-            # 상관없이 세게 하려고. 화면은 show가 true일 때만 그린다
             blocks.append(
                 {"type": "detail", "show": bool(f.get("show_detail")), "blocks": p.detail}
             )
@@ -206,11 +185,6 @@ def assemble_parts(
 
 
 def fix_evidence(p: dict[str, Any], by_id: dict[str, dict[str, Any]]) -> dict | None:
-    """quote가 단 근거가 아니라 같은 호출의 다른 청크에서 왔으면 evidence를 그 청크로 바로잡는다(기록을 남김).
-
-    EXAONE은 맞는 문장을 옮기고도 ID를 옆 청크로 다는 일이 잦다. quote가 출처를 알려 주므로
-    코드가 고친다. 어느 청크에도 없는 quote는 고치지 않는다. C2 · C3 모두.
-    """
     q = p.get("quote", "")
     if not q or check.quote_ok(q, [by_id[e]["text"] for e in p["evidence"]]):
         return None
@@ -235,8 +209,6 @@ class Agent:
         k_naive: int | None = None,
         parts: bool = False,
     ):
-        """k = 검색 근거 수(C2 · C3 같음). k_naive는 k의 다른 이름(주면 k 대신 쓴다).
-        parts = 소제목 형식(C3 전용, 앱이 켠다. C1 · C2는 끈 채로 기본 흐름)."""
         if condition not in prompt.CONDITIONS:
             raise ValueError(f"condition은 {prompt.CONDITIONS} 가운데 하나: {condition}")
         if parts and condition != "C3":
@@ -261,10 +233,7 @@ class Agent:
             msgs,
             schema=prompt.schema(ids, self.with_evidence),
             thinking=self.thinking,
-            temperature=0.2
-            if attempt == 1
-            else 0.5,  # 다시 쓸 때 같은 답이 나오지 않게(세 조건 같음)
-            # 네 단계: 상황 · 상태 · 판단 문단이 더해져 답이 길다(E4 · E6은 3,000토큰을 넘을 수 있음)
+            temperature=0.2 if attempt == 1 else 0.5,
             max_tokens=6144 if self.thinking else 4096,
             tag=tag,
         )
@@ -275,7 +244,6 @@ class Agent:
         item: dict,
         calc_lines: list[str] | None = None,
     ) -> tuple[list[dict], list[dict], dict[str, Any]]:
-        """→ (보낼 메시지, 근거 청크, 기록 조각). 검색은 여기서 한다(C2 · C3)."""
         judg = judgment.judgment_of(item)
         rule_topics = [t["topic"] for t in judg["topics"] if t["topic"]]
         flags = common.get("situation")
@@ -322,7 +290,6 @@ class Agent:
         calc_lines: list[str] | None = None,
         pairs: dict[str, Any] | None = None,
     ) -> tuple[dict, dict]:
-        """pairs = check.pair_table(모든 항목): 대상 · 시각 짝 검사(C3만)."""
         msgs, chunks, part = self.prepare(common, item, calc_lines)
         judg = part["judg"]
         key = input_key(msgs)
@@ -362,18 +329,17 @@ class Agent:
             )
             judged_text = judgment.text_of(judg, common)
             names = check.data_names(judg.get("facts"))
-            # 지금 면적과 기준 시각(「14:50 무렵 48.5 ha」 같은 짝 오류를 잡는 데 쓴다)
             flags = common.get("situation")
             base_at = str((common.get("proposal") or {}).get("base_at") or "")[-5:]
             now = (base_at, (flags or {}).get("now_ha")) if base_at and flags else None
         else:
             allowed, judged_text, names, now, pairs = NO_ALLOWED, "", set(), None, None
-        history: dict[str, set[str]] = {}  # 제안 번호 → 앞 시도들에서 그 자리 제안이 쓴 자료 값(C3)
+        history: dict[str, set[str]] = {}
         best: dict[str, Any] | None = None
         for attempt in range(1, ATTEMPTS + 1):
             try:
                 raw = self._call(msgs, ids, attempt, f"{item['id']}#{attempt}")
-            except Exception as e:  # 시간 초과 · 연결 끊김: 그 시도만 실패
+            except Exception as e:
                 log["attempts"].append(
                     {"raw": "", "errors": {"-": [f"LLM 호출 실패: {type(e).__name__}: {e}"]}}
                 )
@@ -386,7 +352,7 @@ class Agent:
                 )
                 continue
             props = out["proposals"]
-            if self.with_rules:  # 값 대조(C3): 틀린 사실부 문장은 빼고 다시 쓰게 한다
+            if self.with_rules:
                 facts, fact_errs, removed = check.check_facts(
                     item["id"],
                     out,
@@ -397,7 +363,7 @@ class Agent:
                     judg["withheld"],
                     pairs,
                 )
-            else:  # C1 · C2: 표기 정리만
+            else:
                 facts = {step: check.tidy_fact(out.get(step) or "") for step in FACT_STEPS}
                 facts = {k: (v if v.strip(" .") else "") for k, v in facts.items()}
                 fact_errs, removed = [], []
@@ -405,11 +371,9 @@ class Agent:
             for p in props:
                 p.pop("topic", None)
                 p["text"] = check.strip_subject(check.tidy(p.get("text") or ""), reader)
-                # 제안 글에 넣은 근거 설명(「근거는 SM-p092-s01의 …」)은 지운다(표기 정리, 세 조건 공통)
                 p["text"], cites = check.drop_cite_sentences(p["text"])
                 if cites:
                     log.setdefault("cite_removed", []).append(cites)
-                # 제안에 상황 · 상태 · 판단을 되풀이한 문장(할 일이 없고 사실부와 겹침)은 지운다(세 조건)
                 p["text"] = check.drop_restated(p["text"], facts_text)
                 p["category"] = check.fix_category(p["text"], p.get("category"))
                 if self.with_evidence:
@@ -424,7 +388,6 @@ class Agent:
                     )
                 else:
                     p["evidence"], p["quote"], p["quote_ok"] = [], "", None
-            # 앞 제안과 거의 같은 문장은 뒤 제안에서 지운다(모두 겹치면 검사에서 다시 쓰게)
             repeated_out, repeated = check.drop_repeated(props)
             if repeated_out:
                 log.setdefault("repeated_removed", []).append(repeated_out)
@@ -443,7 +406,6 @@ class Agent:
                 condition=self.condition,
             )
             if self.with_rules:
-                # 앞 시도의 같은 자리 제안이 쓴 자료 값을 많이 잃었으면 다시 쓰게만 한다(SOFT — 제안은 빼지 않음)
                 lost = lost_values(props, history, allowed, names)
                 for i, gone in lost.items():
                     bad.setdefault(i, []).append(
@@ -458,15 +420,12 @@ class Agent:
                     history[str(i)] = history.get(str(i), set()) | check.data_values(
                         p.get("text") or "", allowed, names
                     )
-            # 사실부 문제는 문장을 뺀 것(hard)이 있을 때만 다시 쓰게 한다(C3). SOFT만 있으면 기록만 한다
             if check.hard(fact_errs):
                 bad[FACT_KEY] = fact_errs
             elif fact_errs:
                 log.setdefault("facts_soft", []).append(fact_errs)
-            # 문체 문제(check.SOFT)는 다시 쓰게만 하고 제안 · 문장을 빼지 않는다
             good = [p for i, p in enumerate(props) if not check.hard(bad.get(i, []))]
-            # 고르는 순서: 상황이 있는가 → 통과한 제안 수 → 자료 값 언급 수(C3) → 상황 · 상태 · 판단에서 뺀 문장이 적은가
-            real = [r for r in removed if not r.get("filler")]  # 군말을 뺀 것은 문제로 치지 않는다
+            real = [r for r in removed if not r.get("filler")]
             shown = " ".join([*facts.values(), *(p.get("text") or "" for p in good)])
             mentions = len(check.data_values(shown, allowed, names)) if self.with_rules else 0
             score = (bool(facts["situation"]), len(good), mentions, -len(real))
@@ -506,14 +465,12 @@ class Agent:
         good = best["good"] if best else []
         facts = dict(best["facts"]) if best else {}
         if self.with_rules and best and not facts.get("situation") and item.get("finding"):
-            facts["situation"] = check.tidy_fact(item["finding"])  # 상황을 못 쓰면 판정 한 줄로(C3)
+            facts["situation"] = check.tidy_fact(item["finding"])
             log["facts_fallback"] = "finding"
-        log["dropped"] = best["dropped"] if best else []  # 끝까지 검사에 걸려 뺀 제안
+        log["dropped"] = best["dropped"] if best else []
         log["facts"] = facts
-        log["facts_removed"] = (
-            best["removed"] if best else []
-        )  # 끝까지 값이 틀려 뺀 사실부 문장(C3)
-        log["final_messages"] = msgs[len(log["messages"]) :]  # 다시 쓰기 지시(있으면)
+        log["facts_removed"] = best["removed"] if best else []
+        log["final_messages"] = msgs[len(log["messages"]) :]
         state = (
             "failed"
             if not good
@@ -529,12 +486,9 @@ class Agent:
     def run(
         self, common: dict, items: list[dict], prev: dict[str, dict] | None = None
     ) -> tuple[list, list]:
-        """항목 순서대로 결과와 기록. prev = 직전 제안서의 {항목 id: {input_key, proposals, state, item, version}}.
-        판단 계산 값(calc.py)은 항목끼리 걸치므로(E5가 E4 대피소를 씀) 여기서 미리 만든다(C3만 씀)."""
         prev = prev or {}
         by_id = {it["id"]: it for it in items}
         calcs = {iid: calc.for_item(iid, by_id) for iid in by_id} if self.with_rules else {}
-        # 대상 · 시각 짝 검사표(C3): 마을 · 시설 · 도로 · 송전선은 여러 항목에 걸쳐 나오므로 모든 항목에서 만든다
         base_at = str((common.get("proposal") or {}).get("base_at") or "")[-5:]
         pairs = check.pair_table(items, base_at) if self.with_rules else None
         one = self._one_parts if self.parts else self._one
@@ -551,7 +505,6 @@ class Agent:
             )
         return [r[0] for r in res], [r[1] for r in res]
 
-    # 소제목 형식(BLUF)
     def prepare_parts(
         self,
         common: dict,
@@ -559,7 +512,6 @@ class Agent:
         by_id: dict[str, dict],
         calc_lines: list[str] | None = None,
     ) -> tuple[list[dict], list[dict], dict[str, Any]]:
-        """→ (보낼 메시지, 근거 청크, 기록 조각). 소제목 · 자세히 보기 · 관련 항목은 agent/parts.py, 검색은 소제목별."""
         judg = judgment.judgment_of(item)
         rule_topics = [t["topic"] for t in judg["topics"] if t["topic"]]
         flags = common.get("situation")
@@ -605,7 +557,6 @@ class Agent:
         texts: dict,
         log: dict,
     ) -> None:
-        """제안 표기 정리 · 인용 바로잡기(기본 흐름과 같은 단계)."""
         for p in props:
             p["text"] = check.strip_subject(check.tidy(p.get("text") or ""), reader)
             p["text"], cites = check.drop_cite_sentences(p["text"])
@@ -634,9 +585,6 @@ class Agent:
         item_id: str = "",
         codes_ok: set[str] | None = None,
     ) -> tuple[list[dict[str, Any]], list[str], list[dict[str, Any]]]:
-        """판단 근거 문장 검사(제안과 같은 검사) → (남은 문장, 문제, 뺀 문장).
-        「판정 값」 · 맺는 문장 = 값 대조(출처 없음), 「기준」 = 값 대조 + 발췌 ID + quote가 그 원문에 있는가.
-        문장 속 발췌 ID · 출처 괄호 · 머리 기호는 먼저 지운다(tidy_basis — 그것 때문에 문장을 버리지 않음)."""
         kept, errs, removed = [], [], []
         name = f"「{title}」 " if title != parts.UNTITLED else ""
         for b in basis:
@@ -665,7 +613,7 @@ class Agent:
                             "quote가 단 근거 원문에 없습니다. evidence로 단 발췌에서 기준을 적은 문장을 글자 그대로 옮기십시오"
                         )
             else:
-                ev, quote = [], ""  # 판정 값 · 맺는 문장은 출처를 달지 않는다
+                ev, quote = [], ""
             if e:
                 errs.append(f"{name}판단 근거 문장 「{raw[:50]}」: {'; '.join(e)}")
                 removed.append({"part": title, "text": raw, "errors": e})
@@ -684,8 +632,6 @@ class Agent:
         pairs: dict[str, Any] | None = None,
         by_id: dict[str, dict] | None = None,
     ) -> tuple[dict, dict]:
-        """소제목 형식 항목 하나: 입력 → 검색 → EXAONE(현황 + 소제목) → 검사(현황 · 제안 · 판단 근거 · 핵심 판단 근거 ·
-        다른 항목 번호) → (최대 2회 다시) → 조립."""
         by_items = by_id or {item["id"]: item}
         msgs, chunks, part = self.prepare_parts(common, item, by_items, calc_lines)
         judg, plist = part["judg"], part["plist"]
@@ -739,8 +685,6 @@ class Agent:
         flags = common.get("situation")
         base_at = str((common.get("proposal") or {}).get("base_at") or "")[-5:]
         now = (base_at, (flags or {}).get("now_ha")) if base_at and flags else None
-        # 쓸 수 있는 다른 항목 번호 = [관련 항목의 일]의 번호 + 판정 한 줄 · 규칙 엔진 see가 가리키는 번호
-        # (E2 · E4가 E6 대신 「(S6)」을 씀 — 모든 번호를 받으면 못 잡는다)
         codes_ok = parts.codes_of(item, part["related"])
         approaching, all_near = check.approach_table(by_items)
         all_near = all_near and item["id"] in check.EVAC_ITEMS
@@ -754,9 +698,7 @@ class Agent:
                     schema=schema,
                     thinking=self.thinking,
                     temperature=0.2 if attempt == 1 else 0.5,
-                    max_tokens=10240
-                    if self.thinking
-                    else 8192,  # 소제목마다 판단 근거가 더해져 길다
+                    max_tokens=10240 if self.thinking else 8192,
                     tag=f"{item['id']}#{attempt}",
                 )
             except Exception as e:
@@ -785,7 +727,6 @@ class Agent:
                 e.replace("판단 문장", "파악 문장").replace("판단 문단", "파악 문단")
                 for e in fact_errs
             ]
-            # 항목 번호는 제안 · 판단 근거에만(예: 상태 문단의 「도로 통제 요청이 이미 (S6) 포함되어 있다」)
             for step in FACT_STEPS:
                 keep = []
                 for s in check.split_sentences(facts.get(step) or ""):
@@ -797,7 +738,6 @@ class Agent:
                     keep.append(s)
                 facts[step] = " ".join(keep)
             facts_text = " ".join(facts.values())
-            # 소제목별: show가 false면 내용을 버린다(소제목을 보일지는 LLM이 True/False로 정한다)
             flat: list[tuple[str, int, dict[str, Any]]] = []
             hidden_filled = []
             for t in titles:
@@ -835,7 +775,6 @@ class Agent:
                     bad.setdefault(i, []).extend(x)
                 if x := check.touch_errors(p.get("text") or "", approaching, all_near):
                     bad.setdefault(i, []).extend(x)
-                # 「대상만 바꿔 나눔」은 다시 쓰게만 한다(지우면 대피소가 다른 두 제안 가운데 하나가 빠진다)
                 if i in bad:
                     bad[i] = [
                         check.SOFT + e if e.startswith("같은 조치를 대상만 바꿔") else e
@@ -855,7 +794,6 @@ class Agent:
                 history[str(i)] = history.get(str(i), set()) | check.data_values(
                     p.get("text") or "", allowed, names
                 )
-            # 판단 근거 · 핵심 판단 근거 · 소제목 묶음 검사
             final: dict[str, dict[str, Any]] = {}
             part_errs: list[str] = []
             basis_removed: list[dict[str, Any]] = []

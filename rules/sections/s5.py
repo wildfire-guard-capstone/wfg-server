@@ -1,5 +1,3 @@
-"""S5 섹션: S5 입력을 보고 LLM 입력의 `sections`를 만든다(블록 주제 고정, 늘 같은 블록)."""
-
 from typing import Any
 
 ANCHOR_IDS = {
@@ -16,7 +14,6 @@ def _action(n: int, topic: str, use: list[str], anchors: list[str]) -> dict[str,
 
 
 def s5_sections(s5: dict[str, Any]) -> dict[str, Any]:
-    """1. 「1. 진화기관 책임자 확인」: a1 · a2  2. 「2. 현장 인솔자 전달」: a3 · a4 · a5."""
     sections = [
         {"title": "1. 진화기관 책임자 확인", "blocks": [
             _action(1, "위치추적장치 · 안전장구", ["leaders", "crew_total"],

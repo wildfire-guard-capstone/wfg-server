@@ -1,5 +1,3 @@
-"""지도 DTO: Layer."""
-
 from pydantic import BaseModel
 
 from app.repositories.map_layers import Layer

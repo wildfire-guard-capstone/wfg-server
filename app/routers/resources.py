@@ -1,6 +1,3 @@
-"""진화자원 목록 · 상태 집계 · 기지 목록,
-전산 관리자: 자원 등록 · 수정 · 삭제, 기지 등록 · 수정 · 삭제."""
-
 from typing import Annotated
 
 from fastapi import APIRouter, Path, Query, Request, Response
@@ -40,7 +37,6 @@ IncidentQuery = Query(None, gt=0, description="지휘권자 · 열람자는 필�
 
 
 def incident_context(db: Session, user: User, incident_id: int | None) -> Incident | None:
-    """지휘권자 · 열람자는 산불을 꼭 골라야 하고(관할 확인), 전산 관리자는 생략 가능."""
     if incident_id is None:
         if user.role is not UserRole.ADMIN:
             raise ApiError(
@@ -50,7 +46,7 @@ def incident_context(db: Session, user: User, incident_id: int | None) -> Incide
                 [{"field": "incident_id", "reason": "산불을 골라야 합니다."}],
             )
         return None
-    return load_incident(db, user, incident_id)  # 전산 관리자는 관할이 없어 모든 산불
+    return load_incident(db, user, incident_id)
 
 
 def resource_out(r: Resource) -> ResourceOut:
@@ -68,8 +64,6 @@ def resource_out(r: Resource) -> ResourceOut:
 def base_out(
     b: ResourceBase, origin: BaseGeometry | None = None, home: set[int] | None = None
 ) -> ResourceBaseOut:
-    """origin = 산불 발화점, home = 산불의 시군구 · 시도. 산불 문맥이 없으면 둘 다 None →
-    거리 · 관할 구분은 null(관리 API 응답도 이 모양)."""
     point = to_shape(b.geom) if b.geom is not None else None
     return ResourceBaseOut(
         id=b.id,
@@ -163,11 +157,7 @@ def list_bases(
     return ok(request, Page(items=out, next_cursor=next_cursor, has_more=has_more))
 
 
-# 전산 관리자: 자원 · 기지 관리
-
-
 def _log(db: Session, admin: User, action: str, op: str, **details) -> None:
-    """등록 · 수정 · 삭제 모두 같은 이벤트 이름에 op로 구분한다."""
     event_logs.add(db, action, user_id=admin.id, details={"op": op, **details})
 
 

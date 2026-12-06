@@ -1,5 +1,3 @@
-"""계정 발급 · 변경 · 회수: 관리 화면과 명령줄(첫 전산 관리자)이 같이 쓴다."""
-
 from datetime import UTC, datetime
 from typing import Any
 
@@ -14,7 +12,6 @@ from app.repositories import users
 
 
 def check_jurisdiction(session: Session, role: UserRole, admin_area_id: int | None) -> None:
-    """관할: 전산 관리자만 없음(null), 나머지는 시군구여야 한다."""
     if role is UserRole.ADMIN:
         if admin_area_id is not None:
             raise ApiError(422, "INVALID_JURISDICTION", "전산 관리자는 관할을 두지 않습니다.")
@@ -36,7 +33,6 @@ def create_user(
     admin_area_id: int | None,
     password: str,
 ) -> User:
-    """중복 아이디(대소문자 무시)면 409. 커밋은 부르는 쪽이 한다."""
     if users.by_login_id(session, login_id) is not None:
         raise ApiError(409, "DUPLICATE_LOGIN_ID", "이미 있는 아이디입니다.")
     check_jurisdiction(session, role, admin_area_id)
@@ -54,7 +50,6 @@ def create_user(
 
 
 def sigungu_id(session: Session, name: str) -> int:
-    """시군구 이름 → id(명령줄용). 같은 이름이 여럿이면 오류."""
     ids = session.scalars(
         text("SELECT id FROM admin_areas WHERE level = 'SIGUNGU' AND name = :n"), {"n": name}
     ).all()
@@ -71,7 +66,6 @@ def get_user(session: Session, user_id: int) -> User:
 
 
 def active_user(session: Session, user_id: int) -> User:
-    """회수한 계정은 바꾸지 않는다(다시 살리지 않음)."""
     user = get_user(session, user_id)
     if users.is_revoked(user):
         raise ApiError(409, "ACCOUNT_REVOKED", "회수된 계정입니다.")
@@ -79,7 +73,6 @@ def active_user(session: Session, user_id: int) -> User:
 
 
 def _keep_a_commander(session: Session, user: User) -> None:
-    """관할의 마지막 통합지휘권자는 회수하거나 그 역할 · 관할에서 뺄 수 없다."""
     if user.role is not UserRole.COMMANDER or user.admin_area_id is None:
         return
     if users.other_commanders(session, user.admin_area_id, user.id) == 0:
@@ -91,9 +84,6 @@ def _keep_a_commander(session: Session, user: User) -> None:
 
 
 def update_user(session: Session, user: User, changes: dict[str, Any]) -> list[str]:
-    """보낸 값만 바꾸고 실제로 바뀐 필드 이름을 돌려준다. 커밋은 부르는 쪽이 한다.
-
-    changes의 role은 UserRole. 역할 · 관할은 바꾼 뒤의 값으로 다시 검사한다."""
     role = changes.get("role", user.role)
     area = changes["admin_area_id"] if "admin_area_id" in changes else user.admin_area_id
     if (role, area) != (user.role, user.admin_area_id):
@@ -107,7 +97,6 @@ def update_user(session: Session, user: User, changes: dict[str, Any]) -> list[s
 
 
 def revoke_user(session: Session, user: User) -> bool:
-    """회수: 행은 남기고 deleted_at만 기록한다. 이미 회수했으면 그대로 두고 False."""
     if users.is_revoked(user):
         return False
     _keep_a_commander(session, user)
@@ -117,7 +106,6 @@ def revoke_user(session: Session, user: User) -> bool:
 
 
 def reset_password(session: Session, user: User, password: str) -> None:
-    """새 비밀번호의 해시만 저장한다. 잠금(실패 횟수)은 그대로다 — 푸는 것은 잠금 해제."""
     user.password_hash = hash_password(password)
     session.flush()
 

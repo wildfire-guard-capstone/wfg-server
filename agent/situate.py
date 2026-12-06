@@ -1,6 +1,4 @@
-# ruff: noqa: E501  (문장 틀은 한 줄로 둔다)
-"""판정 값 상황 문장 조립: 규칙 엔진 판정(facts)으로 주제별 「상황 문장」을 코드가 쓴다."""
-
+# ruff: noqa: E501
 from collections.abc import Callable
 from typing import Any
 
@@ -14,7 +12,6 @@ def stage_label(s: str | None) -> str:
 
 
 def _num(x: Any) -> str:
-    """48.5 → 48.5, 723.0 → 723, 100 → 100."""
     if isinstance(x, float) and x.is_integer():
         return str(int(x))
     return str(x)
@@ -39,7 +36,6 @@ _DIGIT_BATCHIM = {
 
 
 def _batchim(word: str) -> bool:
-    """끝 글자에 받침이 있는가(조사 고르기). 괄호 · 공백은 건너뛰고, ha(헥타르) · m/s(초) · km(킬로미터) · %(퍼센트)는 받침 없음."""
     w = word.rstrip()
     while w.endswith(")"):
         w = w[: w.rfind("(")].rstrip() if "(" in w else w[:-1]
@@ -55,11 +51,7 @@ def josa(word: str, with_b: str, without_b: str) -> str:
     return word + (with_b if _batchim(word) else without_b)
 
 
-# S1
-
-
 def _criteria(st: dict[str, Any]) -> list[tuple[str, str]]:
-    """(기준 글, 그 기준의 단계). 값이 없는 기준은 뺀다."""
     out = []
     if st.get("area_ha") is not None:
         out.append((f"피해면적 {_num(st['area_ha'])} ha", st.get("by_area")))
@@ -85,7 +77,7 @@ def s1_now(f: dict[str, Any]) -> str | None:
     if all(s == st["stage"] for _, s in crit):
         both = "세 기준 모두" if len(crit) == 3 else "모든 기준이"
         out = f"{josa(', '.join(t for t, _ in crit), '으로', '로')} {both} 판정 기준상 {stage}에 해당합니다."
-    else:  # 기준마다 단계가 다르면 높은 단계부터 묶어서: 「피해면적 183.4 ha는 확산대응 2단계, 평균풍속 4.9 m/s와 … 8동은 확산대응 1단계 기준으로」
+    else:
         groups: dict[str, list[str]] = {}
         for t, s in crit:
             groups.setdefault(s or "", []).append(t)
@@ -161,9 +153,6 @@ def s1_commander(f: dict[str, Any]) -> str | None:
     return out
 
 
-# S3
-
-
 def _by(group: dict[str, Any]) -> str:
     parts = [f"{b['label']} {_num(b['n'])}" for b in group.get("by") or [] if b.get("n")]
     return f"({', '.join(parts)})" if parts else ""
@@ -225,9 +214,6 @@ def s3_scope_p5(f: dict[str, Any]) -> str | None:
         x for x in (f"지상은 {ground}" if ground else "", f"공중은 {air}" if air else "") if x
     )
     return f"5시간 뒤 {josa(stage_label(s['stage']), '이', '가')} 되면 동원 범위가 {josa(body, '으로', '로')} 넓어집니다."
-
-
-# S2
 
 
 def s2_houses(f: dict[str, Any]) -> str | None:
@@ -298,7 +284,6 @@ BUILDERS: dict[tuple[str, str], Callable[[dict[str, Any]], str | None]] = {
 
 
 def sentences(item: dict[str, Any], topics: list[str] | None = None) -> dict[str, str]:
-    """{주제: 상황 문장}. topics를 주면 그 주제만(이번 항목의 다룰 주제). 만들다 실패한 주제는 빼고 LLM에 맡긴다."""
     f = item.get("facts") or {}
     out = {}
     for (iid, topic), fn in BUILDERS.items():

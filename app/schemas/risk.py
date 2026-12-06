@@ -1,5 +1,3 @@
-"""위험도 DTO: Risk · RiskFactor."""
-
 from typing import Literal
 
 from pydantic import BaseModel
@@ -12,7 +10,7 @@ class RiskFactorOut(BaseModel):
     name: str
     axis: str
     raw_value: float | str | None
-    grade: float | None  # 1 ~ 5. 면적 · 시각 평균이라 소수일 수 있음
+    grade: float | None
     weight: float
     included: bool
     contribution: float | None
@@ -24,9 +22,9 @@ class RiskFactorOut(BaseModel):
 class RiskOut(BaseModel):
     prediction_id: Id
     status: Literal["READY", "PARTIAL", "UNAVAILABLE"]
-    score: float | None  # R = √(hazard × exposure)
-    hazard: float | None = None  # H(위해): 기상 · 지형 · 연료 · 규모 가중평균
-    exposure: float | None = None  # X(노출): 취약계층 · 소방서 거리 · 주변 주택 가중평균
+    score: float | None
+    hazard: float | None = None
+    exposure: float | None = None
     combine: str = "sqrt_hx"
     grade: str | None
     axes: dict[str, float | None]

@@ -1,6 +1,3 @@
-"""지도 레이어: 레이어 id → 테이블 · 속성, 범위(bbox) 안 도형을 GeoJSON으로 읽는다.
-지도 대상 하나 · 행정구역 검색도 같은 속성 칸을 쓴다."""
-
 import json
 from dataclasses import dataclass
 from typing import Any
@@ -15,14 +12,13 @@ OSM = "© OpenStreetMap contributors"
 class Layer:
     id: str
     name: str
-    entity_type: str  # admin_area · village · admin_village · facility · map_feature
+    entity_type: str
     source: str
     reference_date: str | None = None
     attribution: str | None = None
 
     @property
     def kind(self) -> str | None:
-        """map_features.kind(지도 자료 레이어만)."""
         return self.id if self.entity_type == "map_feature" else None
 
 
@@ -67,7 +63,6 @@ LAYERS: dict[str, Layer] = {
     ]
 }
 
-# 레이어 종류별: (테이블, 속성 칸 SQL). 도형은 공통으로 ST_AsGeoJSON(4326)
 _COLUMNS = {
     "admin_area": (
         "admin_areas",
@@ -95,7 +90,6 @@ _ID_FIELDS = {"id", "parent_id", "admin_area_id", "village_id", "sigungu_id"}
 
 
 def available(session: Session, layer: Layer) -> bool:
-    """실제로 적재돼 있나."""
     table, _ = _COLUMNS[layer.entity_type]
     where = "WHERE kind = :k" if layer.kind else ""
     return bool(
@@ -104,7 +98,6 @@ def available(session: Session, layer: Layer) -> bool:
 
 
 def _props(row: dict[str, Any]) -> dict[str, Any]:
-    """ID는 문자열로, 라벨 점은 GeoJSON으로, 날짜는 YYYY-MM-DD로."""
     out = {}
     for k, v in row.items():
         if k in _ID_FIELDS and v is not None:
@@ -126,7 +119,6 @@ def features(
     after_id: int | None,
     limit: int,
 ) -> list[dict[str, Any]]:
-    """범위에 걸친 도형을 id 순으로 limit + 1개(Feature 모양)."""
     table, columns = _COLUMNS[layer.entity_type]
     sql = (
         f"SELECT {columns}, ST_AsGeoJSON(ST_Transform(geom, 4326), 6) AS __geom FROM {table}"
@@ -150,8 +142,6 @@ def features(
 
 
 def entity(session: Session, entity_type: str, entity_id: int) -> dict[str, Any] | None:
-    """지도 대상 하나(DTO 모양). 없으면 None.
-    행정구역 DTO에는 도형이 없다 — 경계는 레이어 도형으로 받는다."""
     table, columns = _COLUMNS[entity_type]
     geom = (
         ""
@@ -185,10 +175,6 @@ def admin_areas(
     after_id: int | None,
     limit: int,
 ) -> list[dict[str, Any]]:
-    """행정구역 id 순 limit + 1개(도형 없음).
-
-    home = 관할 시군구. 주면 그 시군구 · 그 위 시도 · 그 아래 읍면동만(관할 계정),
-    None이면 전국(전산 관리자)."""
     _, columns = _COLUMNS["admin_area"]
     where, params = ["id > :after"], {"after": after_id or 0, "n": limit + 1}
     if level is not None:

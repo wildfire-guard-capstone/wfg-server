@@ -1,15 +1,4 @@
 # ruff: noqa: E501
-"""제안 검사: LLM 제안이 판정과 근거를 벗어나지 않았는지 본다.
-
-검사는 「무엇을 제안할지」를 정하지 않는다. 판정 값 · 근거 · 권한 · 형식만 본다.
-- 근거: evidence가 비었거나 이번에 준 청크가 아니면 실패(근거 없는 제안은 보이지 않는다, 근거 부족 규칙)
-- 판정: 숫자 · 시각 · 한글 수사 · 단계 · 이름이 판정 · 상황 · 근거 발췌에 있는지
-- 조건별: 형식 · 말투 · 되풀이 = 세 조건, 근거 ID = C2 · C3, 값 · 짝 대조 = C3만
-- 형식: 「~하십시오」, 할 일 부정 금지, 「등」 금지, 3문장 · 320자 이하, 같은 제안 반복 금지,
-  항목별 금칙(추가 투입 대수 · 헬기 운항 단정 · 대피소 배정 인원 · 대피 경로 · 문자 문안)
-실패하면 1회 다시 쓰게 하고(generate.py), 그래도 실패한 제안만 뺀다.
-"""
-
 import json
 import re
 from dataclasses import dataclass, field
@@ -39,11 +28,8 @@ KOR_COUNT = re.compile(
 ETC = re.compile(r"(?<=[가-힣\)\s])\s등(?=[\s,.을이의은과도에]|으로)")
 STAGE = re.compile(r"초기대응|확산대응\s?[12]단계|(?<![가-힣\d])[123]단계")
 NEG = re.compile(
-    # 「대피하지 않은 주민」처럼 꾸미는 말(않은 · 않는 + 명사)은 할 일을 부정한 것이 아니다
-    # 「대피하지 않았음을 확인하고 …하십시오」 「대피하지 않았는지」처럼 사실을 말하는 꼴도 아니다
     r"(?:협의|인계|대피|요청|지시|투입|배치|설정|지정|발령|통보|보고)(?:하지|시키지)\s*(?:않(?![은는]\s|았(?:음|는지|다는))|마)[가-힣]*"
 )
-# 문단 꼴 예시의 가린 값(N · HH:MM · ○○)을 그대로 옮긴 것
 PLACEHOLDER = re.compile(
     r"HH:MM|○○|(?<![A-Za-z가-힣])N(?=\s?(?:~|m/s|ha|시|분|명|동|km|대|곳|%|개|가구))|N~N"
 )
@@ -71,21 +57,17 @@ FORBID = {
             "사람을 나누어 배정하지 말고, 마을마다 먼저 쓸 대피소와 모자랄 때 쓸 다음 대피소의 이름만 쓰십시오",
         ),
     ],
-    # 「○○리 주민은 ○○학교로」 같은 마을–대피 장소 짝은 문안이 아니다 — strip_pairs가 먼저 지운다
     "E5": [(re.compile(r"[「“\"][^」”\"]{12,}[」”\"]|문안"), "재난문자 문안은 쓰지 마십시오")],
 }
-# 마을 이름: 법정리(「신안리」) · 행정리(「신안1리」) · 법정리(닿는 행정리)(「신안리(신안1리)」)
 _VNAME = r"[가-힣]+\d{0,2}리(?:\([가-힣\d·,\s]+\))?"
 _PAIR = rf"{_VNAME}(?:\s?·\s?{_VNAME})*\s?주민은\s?[^,」”\"]+?(?:으로|로)"
 PAIR_QUOTE = re.compile(rf"[「“\"]\s?{_PAIR}(?:\s?,\s?{_PAIR})*\s?[」”\"]")
 
 
 def strip_pairs(text: str) -> str:
-    """금칙 검사 전에 마을–대피 장소 짝 인용(「양곡리 주민은 의성국민체육센터로, …」)을 지운다."""
     return PAIR_QUOTE.sub("", text)
 
 
-# 판정에 없는 산불 이름(예: 「고장산 산불」 「고산불」). 「산불」 바로 앞 낱말이 판정에 없으면 걸린다
 FIRE_NAME = re.compile(r"(?<![가-힣])([가-힣]{1,6})(\s?)산불")
 FIRE_WORD_OK = {
     "대형",
@@ -107,8 +89,6 @@ PLACE_END = ("산", "면", "리", "군", "시", "구", "읍", "동", "봉", "령
 
 
 def fire_name_errors(text: str, blob: str) -> list[str]:
-    """띄어 쓴 앞말은 지명 꼴(「고장산 산불」)일 때만, 붙여 쓴 앞말(「고산불」)은 판정에 그 말이 없을 때 걸린다
-    (「바람이 세져 산불 확산」 같은 서술은 걸지 않는다)."""
     out = []
     for m in FIRE_NAME.finditer(text):
         word, spaced = m.group(1), bool(m.group(2))
@@ -124,7 +104,6 @@ def fire_name_errors(text: str, blob: str) -> list[str]:
     return out
 
 
-# 영어 문장(예: 「Information on evacuation shelters …」)과 규칙 엔진 내부 코드(「p5 구역」)
 ASCII_WORDS = re.compile(r"[A-Za-z]{3,}")
 ZONE_CODE = re.compile(r"(?<![A-Za-z])(?:p[0-9]|burning)(?![A-Za-z0-9])")
 
@@ -141,13 +120,11 @@ def language_errors(text: str) -> list[str]:
 
 
 def now_area_errors(text: str, now_at: str, now_ha: Any) -> list[str]:
-    """지금 면적을 다른 시각과 묶은 것(예: 「14:50 무렵 48.5 ha로 확산」 — 48.5 ha는 12:50 면적)."""
     if not now_at or now_ha in (None, ""):
         return []
     ha = re.escape(str(now_ha).removesuffix(".0"))
     out = []
     for m in re.finditer(rf"(\d{{1,2}}:\d{{2}})([^.]{{0,14}}?)(?<![\d.]){ha}\s?ha", text):
-        # 「11:24에 시작되어 현재 48.5 ha」처럼 사이에 「현재 · 지금」이 있으면 짝이 아니다
         if m.group(1).lstrip("0") != now_at.lstrip("0") and not re.search(r"현재|지금", m.group(2)):
             out.append(
                 f"지금({now_at}) 면적 {now_ha} ha를 {m.group(1)}와 묶었습니다. 시각과 값은 판정의 짝대로 쓰십시오"
@@ -159,8 +136,6 @@ REL_AT = re.compile(r"(\d{1,2})\s?시간\s?(?:뒤|후)(?:인|의|에는|에|,)?\
 
 
 def relative_time_errors(text: str, now_at: str) -> list[str]:
-    """「N시간 뒤인 HH:MM」의 두 시각이 맞지 않는 것(예: 기준 12:50에 「5시간 뒤인 14:50」 —
-    5시간 뒤는 17:50). 시각은 입력의 HH:MM만 쓴다."""
     if not now_at or not re.fullmatch(r"\d{1,2}:\d{2}", now_at):
         return []
     h0, m0 = (int(x) for x in now_at.split(":"))
@@ -180,17 +155,14 @@ UPPER = re.compile(r"도지사|특별시장|광역시장|특별자치|산림청�
 VAGUE = re.compile(r"(?:보호|대응|필요한|적절한|관련)\s?조치를\s?취하|철저히\s?하|만전을\s?기하")
 MAX_LEN = 450
 MAX_SENTENCES = 4
-# S6 대책회의 제안은 「대책회의를 열어 …」 + 기관별 요청이라 길다
 MAX_SENTENCES_OF = {"S6": 6}
 MAX_LEN_OF = {"S6": 700}
-# 「정보가 없습니다」 군말(예: S1 · E6 상태에 그 항목과 상관없는 「대피소 · 병원 정보 없음」을 늘어놓음)
 NOINFO = re.compile(
     r"정보가 없|정보는 없|확인되지 않|명시되지 않|제공되지 않|자료가 없|알 수 없|파악할 수 없"
 )
 
 
 def is_noinfo_filler(s: str, withheld: list[str]) -> bool:
-    """숫자가 없는 「정보 없음」 문장 가운데 withheld(판단하지 않은 것)의 낱말이 하나도 없는 것 — 뺀다(다시 쓰게 하지 않음)."""
     if not NOINFO.search(s) or re.search(r"\d", s):
         return False
     words = {w for f in withheld for w in re.split(r"[\s·,()]+", f.split("(")[0]) if len(w) >= 2}
@@ -198,8 +170,6 @@ def is_noinfo_filler(s: str, withheld: list[str]) -> bool:
 
 
 def parse_out(text: str) -> dict[str, Any]:
-    """LLM 답 → {situation, status, judgment, proposals}. 추론 모드의 <think> … </think>와
-    코드 울타리를 걷어 낸다. 상황 · 상태 · 판단이 없는 답은 빈 글로 채운다."""
     if "</think>" in text:
         text = text.split("</think>", 1)[1]
     text = text.strip()
@@ -221,27 +191,19 @@ def parse_out(text: str) -> dict[str, Any]:
 
 
 def parse(text: str) -> list[dict[str, Any]]:
-    """LLM 답 → proposals만."""
     return parse_out(text)["proposals"]
 
 
 VILLAGE = re.compile(r"(?<![가-힣\d])([가-힣]{2}리)(?=[\s·,~)\]와과의에를은는도]|$)")
-# 행정리 이름(「신안1리」): 숫자가 들어 VILLAGE가 못 본다. 엔진이 닿는 행정리를 「신안리(신안1리)」로
-# 넘기므로 판정 · 근거에 없는 행정리(「신안3리」 · 없는 「신안4리」)를 따로 잡는다.
-# 「신안1리노인회관」처럼 시설 이름에 붙은 것은 보지 않는다(뒤에 조사 · 띄어쓰기 · 괄호가 와야 함).
-# 어시스턴트는 「괴산1리」를 괴산리로 찾아 답하므로(assistant/answer.py) 제안 검사에서만 쓴다
 ADMIN_VILLAGE = re.compile(
     r"(?<![가-힣\d])([가-힣]{1,3}\d{1,2}리)(?=[\s·,~()\]와과의에를은는도]|$)"
 )
-# 법정리 뒤에 닿는 행정리 괄호가 붙은 꼴(「신안리(신안1리)」)의 법정리도 본다
 VILLAGE_BEFORE_PAREN = re.compile(r"(?<![가-힣\d])([가-힣]{2}리)(?=\()")
-# 행정리 번호(「신안1리」의 1)는 숫자 검사에서 뺀다 — 이름은 마을 이름 검사가 본다
 ADMIN_NUM = re.compile(r"(?<=[가-힣])\d{1,2}(?=리(?!터))")
 DEADLINE_WORDS = ("즉시", "지금", "바로", "당장")
 
 
 def deadline_of(text: str) -> tuple[str, ...]:
-    """제안 글의 시한 표시(HH:MM · 즉시류) — 같은 조치라도 시한이 다르면 나눠 쓴 것으로 보지 않는다(P2)."""
     times = {f"{int(h)}:{m}" for h, m in TIME.findall(text)}
     words = {w for w in DEADLINE_WORDS if w in text}
     return tuple(sorted(times | words))
@@ -254,21 +216,15 @@ NOT_VILLAGE = {"일자리", "마무리", "잠자리", "실마리", "갈무리", 
 
 
 def tidy(text: str) -> str:
-    """표기만 고른다: LLM이 붙인 근거 괄호는 지우고(표기는 cite.py가 붙임) 끝 마침표를 채운다."""
     text = BRACKET.sub("", (text or "").strip())
-    text = re.sub(r"(?<!\d)(\d{1,2})시\s?(\d{2})분", r"\1:\2", text)  # 「15시 50분」 → 「15:50」
+    text = re.sub(r"(?<!\d)(\d{1,2})시\s?(\d{2})분", r"\1:\2", text)
     text = re.sub(r"\s+([.,])", r"\1", text)
     text = re.sub(r"\.{2,}", ".", text)
-    text = re.sub(
-        r"(?<![가-힣])([가-힣]{2,})\s+\1(?![가-힣])", r"\1", text
-    )  # 「신월리 신월리」 → 「신월리」
-    text = re.sub(
-        r"(\d{1,2}:\d{2})시(?![가-힣])", r"\1", text
-    )  # 「15:10~16:10시에」 → 「15:10~16:10에」
+    text = re.sub(r"(?<![가-힣])([가-힣]{2,})\s+\1(?![가-힣])", r"\1", text)
+    text = re.sub(r"(\d{1,2}:\d{2})시(?![가-힣])", r"\1", text)
     text = re.sub(r"(\d{1,2}:\d{2})시([에부까])", r"\1\2", text)
     if text and text[-1] not in ".?!":
         text += "."
-    # 할 일 동사를 서술로 끝낸 것만 「~하십시오」로(예: 「…우선 대피시킵니다.」). 「해당합니다」 같은 말은 그대로
     text = ACTION_DECL.sub(
         lambda m: (
             m.group(1) + ("시키십시오" if m.group(2) == "시킵니다" else "하십시오") + m.group(3)
@@ -278,8 +234,6 @@ def tidy(text: str) -> str:
     return text
 
 
-# 제안 문장에 넣은 근거 설명(예: 「근거는 SM-p092-s01의 "…"입니다」). 인용 품질을 부풀리고 인용문이
-# E5 「문안」 금칙에 걸려 항목이 통째로 실패하므로 지운다. 근거는 evidence · quote 칸이 맡는다.
 CHUNK_ID = re.compile(
     r"\s*(?<![A-Za-z0-9])(?:SM|LAW|DEC|REG|NOTI|RULE|ACT|ORD|MAN|GUIDE)-[A-Za-z0-9]+(?:-[A-Za-z0-9_]+)*(?:의|에\s?따라|에 따르면|에서|에)?"
 )
@@ -289,8 +243,6 @@ CITE_SENT = re.compile(
 
 
 def drop_cite_sentences(text: str) -> tuple[str, list[str]]:
-    """제안 글에서 근거 설명 문장(할 일 없이 근거만 말하는 것)을 지우고, 할 일 문장 안의 청크 ID는 지운다.
-    → (고친 글, 지운 문장). 할 일 문장이 하나도 남지 않으면 그대로 둔다(검사가 다시 쓰게 함). 세 조건 공통(표기 정리)."""
     out, removed = [], []
     for s in split_sentences(text):
         if "십시오" not in s and (CITE_SENT.search(s) or CHUNK_ID.search(s)):
@@ -312,15 +264,13 @@ ACTION_DECL = re.compile(
 
 
 def strip_subject(text: str, reader: str) -> str:
-    """읽는 사람을 주어로 쓴 것만 지운다: 「의성군수는 …하십시오」 → 「…하십시오」(문장마다, 표기만)."""
     if not reader:
         return text
-    text = re.sub(rf"(^|[.!?]\s+){re.escape(reader)}님\s*,\s*", r"\1", text)  # 「의성군수님, …」
+    text = re.sub(rf"(^|[.!?]\s+){re.escape(reader)}님\s*,\s*", r"\1", text)
     return re.sub(rf"(^|[.!?]\s+){re.escape(reader)}(?:는|은|께서는)\s+", r"\1", text)
 
 
 def fix_category(text: str, category: str) -> str:
-    """구분을 문장의 할 일에 맞춘다(협의 · 요청은 문장에 그 말이 있을 때만)."""
     if "협의하십시오" in text:
         return "협의"
     if "요청하십시오" in text:
@@ -339,7 +289,6 @@ def _nums(text: str) -> tuple[set[str], set[str]]:
 
 
 def allowed_from(*sources: Any) -> tuple[set[str], set[str], str]:
-    """검사 출처 = 판정 · 상황 · 근거 발췌 글. → (시각, 숫자, 글 덩어리)."""
     blob = "\n".join(
         s if isinstance(s, str) else json.dumps(s, ensure_ascii=False) for s in sources
     )
@@ -356,12 +305,6 @@ QUOTE_COVER = 0.7
 
 
 def quote_ok(quote: str, texts: list[str]) -> bool:
-    """quote가 단 근거 원문 가운데 하나에서 온 글인가(띄어쓰기 · 문장부호 무시).
-
-    EXAONE은 원문 문장을 옮기면서 끝말(「인계해야 한다」 → 「인계해야 합니다」)을 바꾸곤 해서 글자 그대로는 맞지 않는다.
-    quote의 네 글자 조각 가운데 QUOTE_COVER(70%) 이상이 같은 근거 원문에 있으면 그 원문에서 온 것으로 본다.
-    다른 청크에서 가져오거나 지어낸 문장은 이 비율이 낮다.
-    """
     q = _norm(quote)
     if len(q) < 6:
         return False
@@ -374,7 +317,6 @@ def quote_ok(quote: str, texts: list[str]) -> bool:
 
 
 def _stage_key(s: str) -> str:
-    """단계는 번호(초기대응 · 1 · 2 · 3)로 비교한다: 판정 「2단계」와 제안 「확산대응 2단계」는 같은 단계."""
     return "초기대응" if "초기대응" in s else re.sub(r"\D", "", s)
 
 
@@ -384,8 +326,6 @@ def value_errors(
     judged_text: str,
     known_names: set[str],
 ) -> list[str]:
-    """값 검사(제안 · 상황 · 상태 · 판단 공통): 숫자 · 시각 · 한글 수사 · 단계 · 이름이 판정 · 계산 값 · 근거에 있는지,
-    예시의 가린 값 · 입력 설명을 옮기지 않았는지."""
     errs: list[str] = []
     times_ok, nums_ok, blob = allowed
     times, nums = _nums(text)
@@ -403,15 +343,12 @@ def value_errors(
     for name in known_names:
         if name in text and name not in blob and re.search(rf"(?<![가-힣]){re.escape(name)}", text):
             errs.append(f"판정 · 근거에 없는 이름 「{name}」")
-    # 시군 부서 · 기관 이름 오기(예: 「의성군 산림녹색과」 — 산림녹지과). 「○○군 ○○과(장)」 꼴만 본다
     for m in ORG.finditer(text):
         sigungu, org = m.group(1), m.group(2)
-        # 「의성군 안평면과 의성읍」의 「과」는 이음 조사다(지명 + 과) — 부서 이름이 아니다
         if org.endswith("과") and re.search(r"[면읍동리]$", org[:-1]):
             continue
         if not any(x in blob for x in (f"{sigungu} {org}", org, org.removesuffix("장"))):
             errs.append(f"판정 · 근거에 없는 기관 이름 「{sigungu} {org}」")
-    # 지도 자료에도 없는 마을 이름(예: 「괴산리~신신리」 — 신안리를 잘못 씀). 「○○리」 · 「○○N리」 꼴만 본다
     found = VILLAGE.findall(text) + VILLAGE_BEFORE_PAREN.findall(text) + ADMIN_VILLAGE.findall(text)
     for v in dict.fromkeys(found):
         if v not in blob and v not in NOT_VILLAGE and v not in known_names:
@@ -425,18 +362,6 @@ def value_errors(
     return errs
 
 
-# 대상 · 시각 짝
-# value_errors는 시각이 자료 어딘가에 있는지만 본다. 예를 들어 판단 「송전선은 14:50부터 불이 닿을 수 있으므로」와
-# 제안 「… 14:50 전에 한국전력공사에 전류 차단」은 송전선 시간대가 13:50 ~ 14:50인데, 14:50이 다른 마을(도덕리 ·
-# 신안리)의 시작 시각이라 통과한다. 여기서는 구절(쉼표로 나눈 조각)에 대상(마을 · 시설 · 도로 구간 · 송전선)과 시각이
-# 함께 있으면 그 시각이 그 대상의 시간대인지 판정 facts로 본다.
-# - 「A부터 · A 이후 · A 전에 · A 전까지」 = 시작 시각이어야 한다(불이 처음 닿을 수 있는 때. 끝 시각 「전에」는 늦음)
-# - 「A ~ B」 「A부터 B까지」 = 그 대상의 (시작, 끝) 짝. 대상이 여럿인 구절은 모아 쓴 범위(가장 이른 시작 ~ 가장
-#   늦은 끝)도 받는다(「용기리 · 도덕리 · 석탑리 순으로 13:50부터 17:50 사이」). A = B는 받지 않는다
-# - 그 밖(「A까지 · A에 · A 무렵 · (A)」) = 시작이나 끝 가운데 하나
-# - 구절 = 연결 어미 뒤 쉼표(「닿았고,」 「있으며,」)나 시각 앞 쉼표로 나눈 조각(「양곡리, 용기리」 같은 나열은 나누지 않음).
-#   구절에 대상이 여럿이면 그 가운데 하나와 맞으면 통과(오탐을 줄인다). 대상 시각이 아닌 시각(기상 · 기준 시각)과
-#   일몰 · 풍속 · 면적 · 「현재」 · 문자 발송 옆 시각은 보지 않는다. 이미 닿은(「지금」) 대상은 기준 시각을 시작으로 친다.
 _T = re.compile(r"^\d{1,2}:\d{2}$")
 _START_KEYS = ("from",)
 _END_KEYS = ("until", "by", "arrival", "p8_until")
@@ -444,8 +369,8 @@ _OTHER_KEYS = (
     "alert_sent_at",
     "alert_at",
     "at",
-)  # 대피 문자 발송 시각처럼 그 대상에 붙은 다른 시각
-_SEGMENT = re.compile(r"[가-힣]+리(?:\s?~\s?[가-힣]+리)?\s?구간")  # 송전선 · 도로의 구간(마을 아님)
+)
+_SEGMENT = re.compile(r"[가-힣]+리(?:\s?~\s?[가-힣]+리)?\s?구간")
 _RANGE = re.compile(
     r"(?<!\d)(\d{1,2}:\d{2})\s?(?:~|부터|에서)\s?(\d{1,2}:\d{2})(?!\d)(?:\s?(?:까지|사이))?"
 )
@@ -468,12 +393,10 @@ def _hm(t: str) -> str:
 
 @dataclass
 class Target:
-    """판정 facts의 대상 하나와 그 시각들(시작 · 끝 · 그 밖)."""
-
-    kind: str  # village · facility · road · power
+    kind: str
     label: str
     aliases: list[str]
-    section: str = ""  # 도로 구간(「용기리」 「용기리~도덕리」)
+    section: str = ""
     starts: set[str] = field(default_factory=set)
     ends: set[str] = field(default_factory=set)
     others: set[str] = field(default_factory=set)
@@ -485,7 +408,6 @@ class Target:
 
 
 def _short_names(name: str) -> list[str]:
-    """시설 이름의 짧은 꼴: 「의료법인성제의료재단 성제요양병원」 → 「성제요양병원」."""
     out = [name]
     tail = name.split()[-1]
     if tail != name and len(tail) >= 3:
@@ -500,8 +422,6 @@ _VILLAGE = re.compile(r"[가-힣\d]+리(?:\([^)]*\))?")
 
 
 def pair_table(items: list[dict[str, Any]], now_at: str = "") -> dict[str, Any]:
-    """모든 항목의 판정 facts에서 대상 → 시각표를 만든다(항목끼리 같은 대상은 합친다).
-    now_at = 기준 시각(HH:MM): 이미 닿은(「지금」) 대상의 시작으로 친다."""
     by_key: dict[tuple, Target] = {}
     now = _hm(now_at) if now_at and _T.match(now_at) else ""
 
@@ -530,7 +450,7 @@ def pair_table(items: list[dict[str, Any]], now_at: str = "") -> dict[str, Any]:
             elif name and (x.get("kind") or not _VILLAGE.fullmatch(name)):
                 key, label, aliases = ("facility", name), name, _short_names(name)
             elif name or isinstance(x.get("village"), str):
-                v = (name or x["village"]).partition("(")[0]  # 「괴산리(괴산1리)」 → 괴산리
+                v = (name or x["village"]).partition("(")[0]
                 key, label, aliases = ("village", v), v, [v]
             else:
                 key = None
@@ -558,7 +478,7 @@ def _targets_in(clause: str, table: dict[str, Any]) -> list[Target]:
         secs = [t for t in roads if t.aliases[0] == road]
         hit = [t for t in secs if t.section and t.section in clause]
         found += hit or secs
-    for m in _SEGMENT.finditer(clause):  # 도로 이름 없이 「용기리~도덕리 구간」만 쓴 것
+    for m in _SEGMENT.finditer(clause):
         place = re.sub(r"\s", "", m.group(0)).removesuffix("구간")
         found += [
             t
@@ -567,18 +487,18 @@ def _targets_in(clause: str, table: dict[str, Any]) -> list[Target]:
         ]
     if "송전선" in clause:
         found += [t for t in table["targets"] if t.kind == "power"]
-    rest = _SEGMENT.sub(" ", clause)  # 「괴산리~신안리 구간」은 마을이 아니라 송전선 · 도로의 구간
+    rest = _SEGMENT.sub(" ", clause)
     for t in table["targets"]:
         if t.kind == "facility" and any(a in rest for a in t.aliases):
             found.append(t)
-    villages = [  # 판정의 마을 이름과만 맞댄다(「용기리는」 「방하리(」 모두)
+    villages = [
         t
         for t in table["targets"]
         if t.kind == "village" and re.search(rf"(?<![가-힣]){re.escape(t.label)}", rest)
     ]
     found += villages
     names = {t.label for t in villages}
-    if "도로" in clause:  # 「용기리 · 도덕리 일대의 도로」: 그 마을 구간의 도로도 대상
+    if "도로" in clause:
         found += [
             t
             for t in table["targets"]
@@ -599,7 +519,6 @@ def _time_ok(t: str, start: bool, ts: list[Target]) -> bool:
 
 
 def pair_errors(text: str, table: dict[str, Any] | None) -> list[str]:
-    """문장 속 대상과 시각의 짝이 판정 facts와 맞는지(맞지 않으면 문제 목록)."""
     if not table or not table.get("targets"):
         return []
     errs: list[str] = []
@@ -622,9 +541,7 @@ def pair_errors(text: str, table: dict[str, Any] | None) -> list[str]:
                 if _PAIR_SKIP.search(near) or not ({a, b} & table["times"]):
                     continue
                 one = any(a in x.starts and b in x.ends for x in ts)
-                spread = (
-                    len(ts) > 1 and a in all_starts and b in all_ends and _min(a) < _min(b)
-                )  # 여러 대상을 모아 쓴 범위
+                spread = len(ts) > 1 and a in all_starts and b in all_ends and _min(a) < _min(b)
                 if not (one or spread):
                     errs.append(
                         f"「{labels}」의 시간대가 아닙니다({m.group(1)}~{m.group(2)}) — 판정: {spans}. 시각은 판정에서 그 대상과 함께 적힌 짝대로 쓰십시오"
@@ -649,7 +566,6 @@ def pair_errors(text: str, table: dict[str, Any] | None) -> list[str]:
     return list(dict.fromkeys(errs))
 
 
-# 닿지 않고 가까워지기만 하는 마을 · 시설
 _TOUCH = re.compile(r"닿(?!지)|도달\s?(?:가능|할|하|될|예상)")
 _FIRE_TOUCH = re.compile(r"불(?:이|의)?\s(?:이미\s)?(?:닿(?!지)|도달)")
 EVAC_ITEMS = (
@@ -657,13 +573,10 @@ EVAC_ITEMS = (
     "E2",
     "E4",
     "E5",
-)  # 마을 대피 항목(모든 마을이 가까워지기만 하면 이름 없이 써도 틀림)
+)
 
 
 def approach_table(by_id: dict[str, dict[str, Any]]) -> tuple[dict[str, str], bool]:
-    """E2 · E3 판정에서 불이 닿지 않는(touched 거짓) 마을(법정리) · 시설 → 「19:00에 0.2 km까지」.
-    둘째 값 = 대피 마을이 모두 그런가."""
-
     def rows(iid: str) -> list[dict[str, Any]]:
         f = (by_id.get(iid) or {}).get("facts") or {}
         return [*(f.get("immediate") or []), *(f.get("pre_evac") or [])]
@@ -678,8 +591,6 @@ def approach_table(by_id: dict[str, dict[str, Any]]) -> tuple[dict[str, str], bo
 
 
 def touch_errors(text: str, approaching: dict[str, str], all_villages: bool = False) -> list[str]:
-    """닿지 않는 마을 · 시설에 「불이 닿는다 · 도달한다」고 쓴 문장 — 다시 쓰게만 한다(SOFT).
-    all_villages = 대피 항목이고 대피 마을이 모두 가까워지기만 하나(이름을 안 쓴 문장도 본다)."""
     for s in split_sentences(text or ""):
         hit = [(n, at) for n, at in approaching.items() if n in s] if _TOUCH.search(s) else []
         if hit:
@@ -697,7 +608,6 @@ def touch_errors(text: str, approaching: dict[str, str], all_villages: bool = Fa
     return []
 
 
-# 자료 값 언급(다시 쓰기가 이름 · 값을 지운 시도를 고르지 않게)
 _NAME_KEYS = {
     "name",
     "names",
@@ -715,7 +625,6 @@ _NAME_KEYS = {
 
 
 def data_names(facts: Any) -> set[str]:
-    """판정 facts의 이름 값(마을 · 시설 · 기관 · 기지 · 도로 …)과 시설 이름의 짧은 꼴."""
     out: set[str] = set()
 
     def walk(x: Any, key: str = "") -> None:
@@ -733,7 +642,6 @@ def data_names(facts: Any) -> set[str]:
 
 
 def data_values(text: str, allowed: tuple[set[str], set[str], str], names: set[str]) -> set[str]:
-    """글에 쓴 자료 값: 판정 · 계산 값 · 근거에 있는 시각 · 숫자와 판정 facts의 이름(겹치는 이름은 긴 것만)."""
     times_ok, nums_ok, _ = allowed
     t, n = _nums(text)
     out = {f"시각 {x}" for x in t & times_ok} | {f"수 {x}" for x in n & nums_ok}
@@ -755,13 +663,6 @@ def check_one(
     pairs: dict[str, Any] | None = None,
     condition: str = "C3",
 ) -> list[str]:
-    """제안 하나의 문제 목록(빈 목록 = 통과). judged_text = 판정 · 상황 글(이름 · 단계 출처),
-    texts = 근거 청크 ID → 원문(있으면 quote가 단 근거에서 왔는지 본다). quote는 근거 원문과만 대조한다
-    (판정 자료와도 대조하면 매뉴얼에 없는 병원 이름 목록이 인용문으로 통과한다).
-
-    condition별: 말투 검사(「하십시오」 · 「등」 · 부정문 · 길이 · 문장 수 · 방법 빠진 말 ·
-    항목 금칙) = 세 조건 공통, 근거 ID 검사 = C2 · C3(RAG 쪽), 값 대조(value_errors · 짝 · 「최소 N동」) = C3만
-    (규칙층의 일부)."""
     errs: list[str] = []
     text = p.get("text") or ""
     if p.get("category") not in CATEGORIES:
@@ -780,8 +681,6 @@ def check_one(
         and strict_quote
         and not quote_ok(p.get("quote", ""), [texts.get(e, "") for e in ev])
     ):
-        # quote는 기본으로 기록만 한다(근거 뒷받침은 verify.py가 잰다). 제안을 빼는 조건으로 쓰면
-        # 숫자 · 이름을 많이 쓴 풍부한 문단일수록 걸려 짧은 문장만 남았다
         errs.append(
             "quote가 단 근거 원문에 없습니다. evidence로 단 발췌에서 조치를 적은 문장을 글자 그대로 옮기십시오"
         )
@@ -821,7 +720,6 @@ def check_one(
 
 
 def overlap(a: str, b: str) -> float:
-    """a의 네 글자 조각 가운데 b에 있는 비율(띄어쓰기 · 문장부호 무시)."""
     na, nb = _norm(a), _norm(b)
     if len(na) < 4:
         return 0.0
@@ -834,9 +732,6 @@ def split_sentences(text: str) -> list[str]:
 
 
 def drop_repeated(props: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], set[int]]:
-    """같은 항목 안에서 앞 제안과 거의 같은 문장(네 글자 조각 80% 이상 겹침)을 뒤 제안에서 지운다.
-    → (지운 문장 기록, 모든 문장이 겹친 제안 번호).
-    모든 문장이 겹치면 글은 그대로 두고 번호만 돌려준다(check가 「앞 제안과 같은 내용」으로 다시 쓰게 함)."""
     seen: list[str] = []
     removed: list[dict[str, Any]] = []
     whole: set[int] = set()
@@ -854,8 +749,6 @@ def drop_repeated(props: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], se
 
 
 def drop_restated(text: str, situation: str) -> str:
-    """상황 문장을 코드가 붙이는 주제: LLM이 상황을 다시 쓴 문장(할 일이 없고 상황 문장과 겹침)을 지운다.
-    할 일 문장이 하나도 남지 않으면 그대로 둔다(검사가 「할 일 문장이 없습니다」로 다시 쓰게 함)."""
     s_times, s_nums = _nums(situation)
 
     def restated(s: str) -> bool:
@@ -869,12 +762,11 @@ def drop_restated(text: str, situation: str) -> str:
     return " ".join(keep) if any("십시오" in s for s in keep) else text
 
 
-SOFT = "(되풀이) "  # 다시 쓰게는 하지만 제안을 빼지는 않는 문제(문체) — generate가 끝까지 남으면 그대로 쓴다
-_STAGE_NUM = re.compile(r"\d단계")  # 「2단계」의 2는 값이 아니라 단계 이름
+SOFT = "(되풀이) "
+_STAGE_NUM = re.compile(r"\d단계")
 
 
 def check_action(text: str, situation: str) -> list[str]:
-    """상황 문장 뒤에 붙는 할 일 문장 검사: 상황 문장에 없는 숫자 · 시각(제안을 뺌), 상황 값 되풀이(SOFT — 빼지 않음)."""
     errs = []
     times, nums = _nums(_STAGE_NUM.sub("단계", text))
     s_times, s_nums = _nums(_STAGE_NUM.sub("단계", situation))
@@ -893,22 +785,18 @@ def check_action(text: str, situation: str) -> list[str]:
 
 
 def hard(errs: list[str]) -> list[str]:
-    """제안을 빼는 문제만(SOFT 제외)."""
     return [e for e in errs if not e.startswith(SOFT)]
 
 
-# 상황 · 상태 · 판단
 FACT_MAX = {"situation": 700, "status": 800, "judgment": 450}
-FACT_FORBID_IDS = ("S3", "S4")  # 사실부에도 거는 금칙: 추가 투입 대수 · 헬기 운항 단정
-# 문단 앞 이름 · 기호(예: 「: 현재 …」 「(판단) 산불이 …」 「situation: …」)
+FACT_FORBID_IDS = ("S3", "S4")
 _STEP_LABEL = re.compile(
     r"^(?:[\s:：\-–·]+|\(?(?:상황|상태|판단|situation|status|judgment)\)?\s*[:：]?\s*)+"
 )
-_KOR_TIME = re.compile(r"(?<!\d)(\d{1,2})시\s?(\d{2})분")  # 「14시 50분」 → 「14:50」
+_KOR_TIME = re.compile(r"(?<!\d)(\d{1,2})시\s?(\d{2})분")
 
 
 def tidy_fact(text: str) -> str:
-    """상황 · 상태 · 판단 문단의 표기만 고른다(근거 괄호 · 문단 이름 지움, 끝 마침표)."""
     text = BRACKET.sub("", (text or "").strip())
     text = _STEP_LABEL.sub("", re.sub(r"\s+", " ", text))
     text = _KOR_TIME.sub(r"\1:\2", text)
@@ -930,11 +818,8 @@ def fact_sentence_errors(
     now: tuple[str, Any] | None = None,
     pairs: dict[str, Any] | None = None,
 ) -> list[str]:
-    """상황 · 상태 · 판단의 문장 하나: 값 오류 · 할 일(「~하십시오」) · 영어 · 내부 코드 · 지어낸 산불 이름 ·
-    지금 면적과 다른 시각의 짝 · 대상과 다른 시각의 짝(pairs)이 있으면 그 문장을 뺀다. now = (기준 시각 HH:MM, 지금 면적 ha)."""
     errs = value_errors(s, allowed, judged_text, known_names)
     errs += pair_errors(s, pairs)
-    # 산불 이름은 사실부에만: 제안에는 「중앙산불방지대책본부」 같은 기관 이름이 섞인다
     errs += fire_name_errors(s, allowed[2])
     errs += language_errors(s)
     if now:
@@ -957,12 +842,6 @@ def check_facts(
     withheld: list[str] | None = None,
     pairs: dict[str, Any] | None = None,
 ) -> tuple[dict[str, str], list[str], list[dict[str, Any]]]:
-    """상황 · 상태 · 판단 검사 → (고친 글, 문제 목록, 뺀 문장). now = (기준 시각, 지금 면적),
-    withheld = 판정의 「판단하지 않은 것」(주면 그와 상관없는 「정보 없음」 군말을 뺀다 — 문제 목록에는 안 넣음).
-
-    값 오류(판정 · 계산 값에 없는 숫자 · 시각 · 이름)나 할 일이 든 문장은 빼고 나머지는 그대로 둔다 — 문단 전체를
-    버리면 맞는 사실까지 사라지기 때문이다. 문제 목록은 다시 쓰기 메시지에 쓴다. SOFT(길이 · 「최소」 · 「등」)는
-    다시 쓰게만 하고 문장을 빼지 않는다. 상황은 꼭 있어야 하고, 상태 · 판단은 쓸 거리가 없으면 비어도 된다."""
     clean: dict[str, str] = {}
     errs: list[str] = []
     removed: list[dict[str, Any]] = []
@@ -1021,10 +900,6 @@ def check(
     pairs: dict[str, Any] | None = None,
     condition: str = "C3",
 ) -> dict[int, list[str]]:
-    """→ {제안 번호: 문제 목록}(문제 있는 것만). 같은 제안 반복도 잡는다(되풀이 검사 — 세 조건 공통).
-    situations = {주제: 코드가 쓴 상황 문장}: 그 주제의 text(할 일 문장)는 상황 문장에 없는 숫자를 쓸 수 없다.
-    repeated = drop_repeated가 찾은, 모든 문장이 앞 제안과 겹친 제안 번호.
-    pairs = pair_table(항목들): 대상과 시각의 짝 검사(C3). condition = 비교 조건(check_one 참고)."""
     out: dict[int, list[str]] = {}
     seen: list[str] = []
     shapes: list[str] = []
@@ -1047,11 +922,8 @@ def check(
         text = p.get("text") or ""
         if (sit := situations.get(p.get("topic") or "")) is not None:
             errs += check_action(text, sit)
-            # 반복 검사는 문단 전체(상황 문장 + 할 일)로: 할 일만 보면 주제가 달라도 「…협의하십시오」로 같아진다
             text = f"{sit} {text}"
         key = re.sub(r"[^가-힣0-9]", "", text)[:30]
-        # 대상(마을 · 시설 이름 · 숫자)만 다른 같은 조치: 이름을 지운 꼴이 같으면 나눠 쓴 것.
-        # 다만 시한이 다르면 나눠 쓴 게 맞다(시한이 다른 마을을 한 시한으로 합침) — 시한도 같아야 잡는다
         shape = text
         for n in names:
             shape = shape.replace(n, "")
@@ -1067,7 +939,6 @@ def check(
         shapes.append((shape, when))
         if errs:
             out[i] = errs
-    # 다룰 주제마다 제안이 있어야 한다(없으면 항목 전체를 다시 쓰게 한다)
     missing = [tp for tp in (topics or []) if not any(p.get("topic") == tp for p in proposals)]
     if missing:
         out[-1] = [
@@ -1077,10 +948,6 @@ def check(
     return out
 
 
-# 소제목 형식
-# 제안은 지금 검사를 소제목마다, 판단 근거 문장은 제안과 같은 검사
-# (「판정 값」 = 값 대조, 「기준」 = 발췌 ID · quote가 원문에 있는지 — 끝까지 안 맞으면 그 문장을 뺀다),
-# 핵심 판단 근거 = 값 대조 · 「므로」 · 한 구절, 다른 항목 번호 = [관련 항목의 일] · [다른 항목]에 있는 번호만.
 BASIS_VALUE, BASIS_RULE, BASIS_NOTE = "value", "rule", "note"
 _LABEL_VALUE = re.compile(r"^\s*판정\s?값\s*[:：]\s*")
 _LABEL_RULE = re.compile(r"^\s*기준\s*[:：]\s*")
@@ -1091,8 +958,6 @@ HANDOFF = re.compile(
 
 
 def parse_out_parts(text: str, titles: list[str]) -> dict[str, Any]:
-    """LLM 답(소제목 형식) → {situation, status, judgment, parts: {소제목: {show, basis, reason, proposals, show_detail}}}.
-    빠진 소제목 · 칸은 빈 값으로 채운다(스키마가 묶으므로 보통 없음)."""
     if "</think>" in text:
         text = text.split("</think>", 1)[1]
     text = text.strip()
@@ -1120,7 +985,6 @@ def parse_out_parts(text: str, titles: list[str]) -> dict[str, Any]:
 
 
 def basis_kind(text: str) -> str:
-    """판단 근거 문장의 종류: 「판정 값:」 · 「기준:」 이름표(LLM이 씀) · 이름표 없음(맺는 문장)."""
     if _LABEL_VALUE.match(text or ""):
         return BASIS_VALUE
     if _LABEL_RULE.match(text or ""):
@@ -1131,14 +995,10 @@ def basis_kind(text: str) -> str:
 _SRC_PAREN = re.compile(
     r"\s*\((?:[^()]*?(?:p\.\s?\d|표준매뉴얼|매뉴얼|규정|시행령|시행규칙|법률|고시)[^()]*)\)"
 )
-_BULLET = re.compile(
-    r"^[\*\-·•▪—–:：]+\s*"
-)  # 머리 기호 · 이름표 뒤 쌍점(「기준: — …」 「기준: : …」)
+_BULLET = re.compile(r"^[\*\-·•▪—–:：]+\s*")
 
 
 def tidy_basis(text: str) -> str:
-    """판단 근거 문장 표기 정리(「기준: SM-p076-s03 (p.76 · … 표준매뉴얼 p.76 · ) …」 · 「* 대형 산불 …」).
-    발췌 ID · 출처 괄호 · 머리 기호는 지우고(출처는 evidence 칸), 이름표는 그대로 둔다."""
     text = tidy_fact(text)
     label = ""
     for pat in (_LABEL_VALUE, _LABEL_RULE):
@@ -1147,7 +1007,7 @@ def tidy_basis(text: str) -> str:
             break
     before = text
     text = _SRC_PAREN.sub("", CHUNK_ID.sub(" ", text))
-    stripped = text != before  # 발췌 ID · 출처 괄호를 지웠으면 남은 글이 있어야 한다
+    stripped = text != before
     text = _BULLET.sub("", text.strip())
     text = re.sub(r"^[,\s]+", "", re.sub(r"\s{2,}", " ", text)).replace(" ,", ",").strip()
     core = re.sub(r"[^가-힣A-Za-z0-9]", "", text)
@@ -1160,7 +1020,6 @@ ITEM_REF = re.compile(r"\(([SE][1-6])\)")
 
 
 def strip_label(text: str) -> str:
-    """화면에 낼 때 이름표를 지운다(LLM에는 「판정 값:」을 두고 화면에서만 지운다)."""
     return _LABEL_RULE.sub("", _LABEL_VALUE.sub("", text or "")).strip()
 
 
@@ -1173,8 +1032,6 @@ def basis_sentence_errors(
     item_id: str = "",
     codes_ok: set[str] | None = None,
 ) -> list[str]:
-    """판단 근거 문장 하나의 값 · 말투 문제(이름표를 뗀 글로 본다). 출처(발췌 ID · quote)는 generate가 본다.
-    codes_ok = 쓸 수 있는 다른 항목 번호(「재난방송 송출 요청은 재난문자·방송 전파(E5)에서 냅니다」 같은 문장)."""
     body = strip_label(s)
     errs = value_errors(body, allowed, judged_text, known_names)
     if codes_ok is not None:
@@ -1189,7 +1046,6 @@ def basis_sentence_errors(
 
 
 def tidy_reason(text: str) -> str:
-    """핵심 판단 근거: 한 구절 — 끝 마침표 · 쉼표를 지운다(화면이 「…므로,」로 붙인다)."""
     text = BRACKET.sub("", (text or "").strip())
     text = re.sub(r"\s+", " ", text)
     text = _KOR_TIME.sub(r"\1:\2", text)
@@ -1203,7 +1059,6 @@ def reason_errors(
     known_names: set[str],
     pairs: dict[str, Any] | None = None,
 ) -> list[str]:
-    """핵심 판단 근거 문제. 값 · 할 일 오류 = 뺌(hard), 「므로」로 끝나지 않음 · 너무 김 = SOFT."""
     errs = value_errors(text, allowed, judged_text, known_names) + pair_errors(text, pairs)
     if "십시오" in text:
         errs.append("핵심 판단 근거에는 할 일을 넣지 말고 「~므로」로 끝나는 까닭만 쓰십시오")
@@ -1214,7 +1069,6 @@ def reason_errors(
     return errs
 
 
-# 항목 범위 밖 할 일(예: 「…주민을 우선 대피시키고 … 거주자의 대피를 즉시 지원하십시오」) — 다시 쓰게만 한다(SOFT)
 SCOPE_SOFT = {
     "S2": (
         re.compile(r"대피시키|대피를\s?(?:지원|완료|실시)|대피하도록|대피\s?명령을"),
@@ -1229,8 +1083,6 @@ def scope_errors(text: str, item_id: str) -> list[str]:
 
 
 def xref_errors(text: str, item_id: str, codes_ok: set[str]) -> list[str]:
-    """다른 항목 언급: 문장 속 「(S6)」 번호는 [관련 항목의 일] · [다른 항목]에 있는 번호만(자기 번호 ✕),
-    다른 항목으로 넘기는 말(「S6 참조」 「세부 내용은」 「→ S6」)은 다시 쓰게 한다(SOFT)."""
     errs = []
     for code in dict.fromkeys(ITEM_CODE.findall(text or "")):
         if code == item_id:

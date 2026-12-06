@@ -1,5 +1,3 @@
-"""계정 DTO: User · AdminUser · AuthToken."""
-
 from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
@@ -65,7 +63,7 @@ class UserCreateIn(In):
     name: str = Field(min_length=1, max_length=50)
     organization: str = Field(min_length=1, max_length=100)
     role: RoleName
-    admin_area_id: int | None  # 키는 꼭 보내고, 전산 관리자만 null
+    admin_area_id: int | None
 
 
 class UserCreated(BaseModel):

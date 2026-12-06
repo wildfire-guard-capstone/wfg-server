@@ -1,5 +1,3 @@
-"""이벤트 로그 DTO."""
-
 from typing import Any
 
 from pydantic import BaseModel

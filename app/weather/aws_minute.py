@@ -1,7 +1,3 @@
-"""AWS · ASOS 매분자료(기상청 API 허브 nph-aws2_min) → 관측소의 시간별 돌풍 · 평균풍속 ·
-기온 · 습도.
-"""
-
 import math
 import urllib.error
 import urllib.request
@@ -12,7 +8,7 @@ from datetime import datetime, timedelta
 from app.weather.base import KST, WeatherUnavailable
 
 URL = "https://apihub.kma.go.kr/api/typ01/cgi-bin/url/nph-aws2_min"
-NAMES = {  # 우리 이름 → 응답 열 이름 후보
+NAMES = {
     "time": ("YYMMDDHHMI", "YYYYMMDDHHMI", "TM"),
     "stn": ("STN",),
     "wd": ("WD1",),
@@ -21,10 +17,9 @@ NAMES = {  # 우리 이름 → 응답 열 이름 후보
     "hm": ("HM",),
     "rn": ("RN-60M", "RN_60M", "RN60M"),
 }
-MISSING = -50.0  # 이 값 이하는 결측(응답 머리말: "-50 이하면 관측이 없거나, 에러처리된 것")
+MISSING = -50.0
 
 
-# API 허브 오류 코드(「AWS 매분자료 API 명세」 d. 에러 코드)
 HTTP_ERRORS = {
     401: "유효한 인증키가 아닙니다(KMA_API_KEY 확인)",
     403: "활용신청이 필요한 API입니다(API 허브에서 AWS 매분자료 활용신청)",
@@ -35,7 +30,7 @@ def _get_text(url: str) -> str:
     try:
         with urllib.request.urlopen(url, timeout=20) as r:
             return r.read().decode("euc-kr", errors="replace")
-    except urllib.error.HTTPError as e:  # 주소(키 포함)를 남기지 않는다
+    except urllib.error.HTTPError as e:
         why = HTTP_ERRORS.get(e.code, f"HTTP {e.code}")
         raise WeatherUnavailable(f"기상청 API 허브 매분자료: {why}") from None
     except (urllib.error.URLError, TimeoutError) as e:
@@ -43,7 +38,6 @@ def _get_text(url: str) -> str:
 
 
 def parse_minutes(text: str) -> list[dict[str, float | datetime | str | None]]:
-    """응답 글 → 분 자료 목록. 머리말(# …)에서 열 이름을 찾고, 쉼표 · 공백 구분 모두 읽는다."""
     header: list[str] | None = None
     rows = []
     for line in text.splitlines():
@@ -81,7 +75,6 @@ def parse_minutes(text: str) -> list[dict[str, float | datetime | str | None]]:
 
 
 def hourly(minutes: list[dict]) -> dict[datetime, dict[str, float | None]]:
-    """분 자료(한 관측소) → 정시 → {gust, mean, wd, ta, hm, rn}."""
     by_hour: dict[datetime, list[dict]] = {}
     for m in minutes:
         by_hour.setdefault(m["at"].replace(minute=0), []).append(m)
@@ -119,10 +112,6 @@ class AwsMinute:
     get_text: Callable[[str], str] = _get_text
 
     def fetch(self, stn: str, start: datetime, end: datetime) -> dict[datetime, dict]:
-        """한 관측소의 start ~ end 분 자료 → 시간별. 자료가 없으면 빈 dict.
-
-        한 지점은 하루 이내까지 한 번에 받을 수 있다(전체 지점 stn=0은 10분까지).
-        """
         if end - start > timedelta(days=1):
             raise ValueError("AWS 매분자료는 한 지점에 하루 이내만 받을 수 있습니다")
         url = (

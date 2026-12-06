@@ -1,6 +1,4 @@
-# ruff: noqa: E501  (계산 값 문장은 한 줄로 둔다)
-"""판단 계산 값: 판단 문단에 필요한 더하기 · 빼기를 판정 값으로 미리 해 둔다."""
-
+# ruff: noqa: E501
 from typing import Any
 
 from agent.situate import josa
@@ -21,7 +19,6 @@ def _join(names: list[str]) -> str:
 
 
 def _hubs(row: dict[str, Any]) -> list[dict[str, Any]]:
-    """머물 곳 후보(수용 인원이 있는 것만, 가까운 순서 그대로)."""
     return [h for h in row.get("hub_sites") or [] if h.get("name") and h.get("capacity")]
 
 
@@ -34,7 +31,6 @@ def _now(row: dict[str, Any]) -> bool:
 
 
 def shelter_check(e4: dict[str, Any]) -> dict[str, Any]:
-    """E4 판정 → 대피소 수용 비교(숫자). lines는 사람이 읽는 문장."""
     rows = _rows(e4)
     first: dict[str, dict[str, Any]] = {}
     for r in rows:
@@ -46,9 +42,8 @@ def shelter_check(e4: dict[str, Any]) -> dict[str, Any]:
         name for name, g in first.items() if sum(r["people"] for r in g["rows"]) > g["cap"]
     }
     lines: list[str] = []
-    short: list[str] = []  # 첫 후보로 장소를 정할 수 없는 마을
+    short: list[str] = []
     enough: list[str] = []
-    # 1. 지금 대피할 마을이 함께 쓰는 첫 후보
     for name, g in first.items():
         now = [r for r in g["rows"] if _now(r)]
         if now:
@@ -62,7 +57,6 @@ def shelter_check(e4: dict[str, Any]) -> dict[str, Any]:
                 lines.append(
                     f"지금 대피할 {who} {_n(tot)}명 → 첫 후보 {name}(수용 {_n(g['cap'])}명)에 다 들어갑니다."
                 )
-    # 2. 여러 마을이 첫 후보로 함께 쓰는 대피소
     for name, g in first.items():
         if len(g["rows"]) >= 2:
             tot = sum(r["people"] for r in g["rows"])
@@ -71,7 +65,6 @@ def shelter_check(e4: dict[str, Any]) -> dict[str, Any]:
             lines.append(
                 f"{josa(f'{name}(수용 {_n(g["cap"])}명)', '을', '를')} 첫 후보로 둔 마을 {len(g['rows'])}곳({who})을 합치면 {_n(tot)}명이라 {tail}."
             )
-    # 3. 마을마다
     for r in rows:
         v, p, hubs = r["village"], r["people"], _hubs(r)
         if not hubs:
@@ -81,7 +74,7 @@ def shelter_check(e4: dict[str, Any]) -> dict[str, Any]:
         c1 = hubs[0]["capacity"]
         if p <= c1:
             if hubs[0]["name"] in over_shared:
-                short.append(v)  # 혼자로는 들어가지만 함께 쓰면 넘친다(위 2.)
+                short.append(v)
             else:
                 enough.append(v)
             continue
@@ -103,7 +96,6 @@ def shelter_check(e4: dict[str, Any]) -> dict[str, Any]:
             )
     if enough:
         lines.append(f"첫 후보 하나로 충분한 마을: {_join(enough)}.")
-    # LLM이 「잠재 위험구역 마을」에 5시간 안 마을까지 넣지 않게 구역을 함께 알린다
     p8 = [r["village"] for r in rows if r.get("zone") == "p8"]
     if p8:
         lines.append(
@@ -114,8 +106,6 @@ def shelter_check(e4: dict[str, Any]) -> dict[str, Any]:
 
 
 def shelter_table(e4: dict[str, Any]) -> list[dict[str, Any]]:
-    """E4 「대피소 지정」 자세히 보기: 첫 후보에 몰리는 인원 표 — shelter_check와 같은 계산을 표로.
-    행 = ① 여러 마을이 함께 쓰거나 넘치는 첫 후보 ② 첫 후보만으로 모자라는 마을의 두 후보 합계."""
     rows: list[list[str]] = []
     first: dict[str, dict[str, Any]] = {}
     for r in _rows(e4):
@@ -143,7 +133,7 @@ def shelter_table(e4: dict[str, Any]) -> list[dict[str, Any]]:
             continue
         c12 = hubs[0]["capacity"] + hubs[1]["capacity"]
         if p <= c12:
-            continue  # 두 후보로 들어가는 마을은 표에 넣지 않는다(목업: 모자라는 마을만)
+            continue
         res = f"{_n(p - c12)}명 모자람"
         rows.append(
             [
@@ -166,7 +156,6 @@ def shelter_table(e4: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def pairing_lines(e4: dict[str, Any]) -> list[str]:
-    """E5: 마을 → 대피 장소 짝. 첫 후보가 넉넉하면 한 곳, 모자라면 두 곳(먼저 쓸 곳부터)."""
     enough = shelter_check(e4)["pairs"]
     out = []
     for r in _rows(e4):
@@ -177,7 +166,6 @@ def pairing_lines(e4: dict[str, Any]) -> list[str]:
 
 
 def zone_lines(e1: dict[str, Any]) -> list[str]:
-    """E1: 구역별 마을 수(이미 불이 닿은 마을도 넣어 코드가 센다)."""
     z = (e1.get("facts") or {}).get("zones") or {}
     burning, p5, p8 = (
         [r["name"] for r in z.get(k) or [] if r.get("name")] for k in ("burning", "p5", "p8")
@@ -195,7 +183,6 @@ def zone_lines(e1: dict[str, Any]) -> list[str]:
 
 
 def deployed_lines(s3: dict[str, Any]) -> list[str]:
-    """S4: 투입 헬기 · 인력(S3 판정) — S4 판정에는 투입 자원이 없어 상태 문단을 쓸 수 없었다."""
     d = (s3.get("facts") or {}).get("deployed") or {}
     heli, crew = (d.get("helicopter") or {}).get("total"), (d.get("crew") or {}).get("total")
     parts = []
@@ -207,7 +194,6 @@ def deployed_lines(s3: dict[str, Any]) -> list[str]:
 
 
 def for_item(item_id: str, items_by_id: dict[str, dict[str, Any]]) -> list[str]:
-    """그 항목의 [판단 계산 값] 문장(없으면 빈 목록)."""
     get = items_by_id.get
     try:
         if item_id == "E4" and get("E4"):

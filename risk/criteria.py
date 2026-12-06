@@ -1,10 +1,8 @@
-"""위험도 기준표: 변수 · 구간 · 가중치."""
-
 from dataclasses import dataclass, replace
 
 import numpy as np
 
-Cond = tuple[str, float]  # ("<=", 10) = 값 ≤ 10
+Cond = tuple[str, float]
 
 _OPS = {
     "<=": np.less_equal,
@@ -17,16 +15,15 @@ _OPS = {
 @dataclass(frozen=True)
 class Variable:
     key: str
-    name: str  # 화면 이름(기준표 이름)
-    axis: str  # W 기상 · T 지형 · F 연료 · I 인프라
-    weight: float  # 기준표 가중치
+    name: str
+    axis: str
+    weight: float
     unit: str
-    rule: tuple[Cond, Cond, Cond, Cond] | None  # None = 범주 · 각도(등급을 따로 매김)
-    csv: str  # 기준표 구간 글자(문서 · 화면용)
+    rule: tuple[Cond, Cond, Cond, Cond] | None
+    csv: str
 
 
 CSV_VARIABLES: tuple[Variable, ...] = (
-    # 기상(W): 매번 바뀌는 값
     Variable(
         "temp",
         "기온",
@@ -90,7 +87,6 @@ CSV_VARIABLES: tuple[Variable, ...] = (
         ((">", 30), (">", 15), (">", 5), (">", 1)),
         "≥30.0001 / 15.0001~30 / 5.0001~15 / 1.0001~5 / ≤1",
     ),
-    # 지형(T): 변하지 않는 값(지역 격자)
     Variable(
         "elevation",
         "고도",
@@ -102,7 +98,7 @@ CSV_VARIABLES: tuple[Variable, ...] = (
     ),
     Variable(
         "slope",
-        "경사도",  # 기준표 이름 「경사도_up」 — 방향을 보지 않는 경사
+        "경사도",
         "T",
         0.08,
         "°",
@@ -155,7 +151,6 @@ CSV_VARIABLES: tuple[Variable, ...] = (
         (("<=", 20), ("<=", 40), ("<=", 60), ("<=", 80)),
         "≤20 / 20.0001~40 / 40.0001~60 / 60.0001~80 / ≥80.0001",
     ),
-    # 연료(F): 수분함량만 매번 바뀌는 값, 나머지는 지역 격자
     Variable(
         "fuel_type", "수종종류", "F", 0.04, "", None, "활엽수림 / 혼효림 / 관목림 / 침엽수림 / 초지"
     ),
@@ -213,7 +208,6 @@ CSV_VARIABLES: tuple[Variable, ...] = (
         (("<=", 20), ("<=", 40), ("<=", 60), ("<=", 80)),
         "≤20 / 20.0001~40 / 40.0001~60 / 60.0001~80 / ≥80.0001",
     ),
-    # 인프라(I)
     Variable(
         "vulnerable",
         "취약계층 수",
@@ -234,13 +228,7 @@ CSV_VARIABLES: tuple[Variable, ...] = (
     ),
 )
 
-# 뺀 변수
-# P5 범위에서 평균을 내면 등급이 늘 비슷해 위험도를 가르지 못하는 변수.
-# 지형위치지수 · 곡률: 높은 칸 · 낮은 칸, 볼록 · 오목이 P5 안에서 상쇄돼 평균이 늘 3 근처
-# (블록 간 표준편차 0.01 · 0.06)
-# 지형복잡도: 210 m 안 고도 차라 경사가 급하면 같이 커짐 — P5 평균에서 경사도와 순위상관 0.99
 DROPPED_KEYS = ("curvature", "tpi", "complexity")
-# 뺀 변수의 가중치를 받는 변수(같은 정보라 지형 비중은 그대로)
 MERGED_INTO = {"complexity": "slope"}
 CSV_BY_KEY: dict[str, Variable] = {v.key: v for v in CSV_VARIABLES}
 
@@ -250,27 +238,18 @@ def _merged_weight(v: Variable) -> float:
     return round(v.weight + extra, 6)
 
 
-# 위험도에 쓰는 20개(가중치 = 기준표 값, 경사도만 지형복잡도 0.03을 합친 0.11)
 VARIABLES: tuple[Variable, ...] = tuple(
     replace(v, weight=_merged_weight(v)) for v in CSV_VARIABLES if v.key not in DROPPED_KEYS
 )
-# 등급 매기기(grade)는 뺀 변수도 된다 — 지역 격자는 13개 띠를 그대로 만든다
 BY_KEY: dict[str, Variable] = {**CSV_BY_KEY, **{v.key: v for v in VARIABLES}}
 GRID_KEYS = (
     "elevation", "slope", "aspect", "curvature", "tpi", "water_dist", "complexity",
     "fuel_type", "fuel_load", "fuel_depth", "stand_age", "canopy_height", "canopy_cover",
 )  # fmt: skip
-# 위험도에 쓰는 지역 격자 변수 10개
 STATIC_KEYS = tuple(k for k in GRID_KEYS if k not in DROPPED_KEYS)
 WEATHER_KEYS = ("temp", "precip", "wind", "humidity", "pressure", "ground_temp", "rain_7d")
 AXES = {"W": "기상", "T": "지형", "F": "연료", "S": "규모", "I": "인프라", "E": "노출"}
 
-# 추가 변수(기준표 밖)
-# 불이 커지거나 마을에 가까워질수록 오르는 합산 변수.
-# 면적 = 불의 규모(위해 H 쪽 「S 규모」 축): 범위가 넓다는 것은 기상 · 연료가 낳은
-# 결과라 노출에 두면 같은 원인을 두 번 센다(강풍 → H↑ · 범위↑ → X↑).
-# 주택 수 = 노출 X 쪽 「E 노출」 축.
-# 등급은 10배마다 1씩 오르는 연속값(로그). 가중치는 RiskInputs.exposure로 바꾼다(0이면 뺌).
 EXPOSURE_VARIABLES: tuple[Variable, ...] = (
     Variable(
         "area", "예측 범위 면적", "S", 0.15, "ha", None,
@@ -284,48 +263,34 @@ EXPOSURE_VARIABLES: tuple[Variable, ...] = (
 )  # fmt: skip
 EXPOSURE_BY_KEY = {v.key: v for v in EXPOSURE_VARIABLES}
 
-# R = √(위해 H × 노출 X) (UNDRR 「위험 = 위해 × 노출 × 취약성」)
-# H = 불이 얼마나 크고 사나운가(기상 · 지형 · 연료 21개 기준표 가중치 + 예측 범위 면적)
-# X = 그 불 앞에 누가 있고 얼마나 막을 수 있나(P5 + 1 km 안 주택 · 취약계층, 소방서 거리)
 HAZARD_AXES = ("W", "T", "F", "S")
 EXPOSURE_AXES = ("I", "E")
-COMBINES = ("sqrt_hx", "mean")  # mean = 23(+노출)개를 한 번에 가중평균
+COMBINES = ("sqrt_hx", "mean")
 DEFAULT_EXPOSURE = {v.key: v.weight for v in EXPOSURE_VARIABLES}
-HOUSE_RADIUS_M = (
-    1000.0  # 노출(주택 · 취약계층)을 세는 범위 = P5 + 이 거리(RiskInputs.exposure_radius_m)
-)
+HOUSE_RADIUS_M = 1000.0
 
 
 def area_grade(ha: float) -> float:
-    """예측 범위 면적(ha) → 1 ~ 5(연속). 2 + log10(면적 ÷ 10 ha)."""
     return float(min(5.0, max(1.0, 2.0 + np.log10(max(ha, 1e-9) / 10.0))))
 
 
 def houses_grade(n: float) -> float:
-    """주택 수 → 1 ~ 5(연속). 1 + log10(1 + 동 수)."""
     return float(min(5.0, max(1.0, 1.0 + np.log10(1.0 + max(n, 0.0)))))
 
 
-# 0.88(뺀 3개 0.09 중 0.03은 경사도에 합침)
 CSV_WEIGHT_SUM = round(sum(v.weight for v in VARIABLES), 6)
 
-# 수종종류 등급(기준표 순서). 연료가 없는 칸(시가지 · 논밭 · 물 · 나지)은 1등급
 FUEL_TYPE_GRADE = {"활엽수림": 1, "혼효림": 2, "관목림": 3, "침엽수림": 4, "초지": 5, "비연소": 1}
 
 
 def grade(key: str, values) -> np.ndarray:
-    """값 → 등급(1 ~ 5, float). NaN은 NaN(값 없음)으로 둔다.
-
-    1. 조건 4개를 앞에서부터 보고 처음 맞는 조건의 등급(1 ~ 4)
-    2. 하나도 안 맞으면 5
-    """
     var = BY_KEY[key]
     if var.rule is None:
         raise ValueError(f"{key}는 구간 변수가 아니다(aspect_grade · FUEL_TYPE_GRADE를 쓴다)")
     v = np.asarray(values, dtype="float64")
     out = np.full(v.shape, 5.0)
     done = np.isnan(v)
-    for g, (op, edge) in enumerate(var.rule, 1):  # 1
+    for g, (op, edge) in enumerate(var.rule, 1):
         hit = _OPS[op](v, edge) & ~done
         out[hit] = g
         done |= hit
@@ -334,12 +299,6 @@ def grade(key: str, values) -> np.ndarray:
 
 
 def aspect_grade(aspect_deg, flat=None) -> np.ndarray:
-    """사면방향(°, 북 = 0 시계방향, 경사면이 바라보는 쪽) → 등급.
-
-    기준표: 북(337.5~22.5] 1 · 북동~동(22.5~112.5] 2 · 서~북서(247.5~337.5] 3 ·
-    남동(112.5~167.5] · 남서(202.5~247.5] 4 · 남(167.5~202.5] 5.
-    평지(flat = True, 방향 없음)는 3 — 해를 받는 정도가 모든 방향의 가운데라서.
-    """
     a = np.mod(np.asarray(aspect_deg, dtype="float64"), 360.0)
     out = np.select(
         [

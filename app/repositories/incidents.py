@@ -1,5 +1,3 @@
-"""산불 · 화선 · 계정 · 직전 제안서 읽기 · 쓰기."""
-
 from datetime import datetime
 from typing import Any
 
@@ -23,7 +21,6 @@ from app.db.models.enums import IncidentStatus
 
 
 def emd_at(session: Session, point: BaseGeometry) -> int:
-    """점이 든 읍면동 id(산불 등록 때 admin_area_id)."""
     area_id = session.scalar(
         text(
             "SELECT id FROM admin_areas WHERE level = 'EMD'"
@@ -53,10 +50,6 @@ def create_incident(
     request_hash: str | None = None,
     intake_records: list[tuple[str, datetime, str | None]] = (),
 ) -> int:
-    """산불 1행 + 화선 v0(발화점) + 기관별 접수 기록을 함께 넣는다.
-
-    ``intake_records``는 (접수 기관, 접수 시각, 접수 경로) 줄들. 커밋은 부르는 쪽이 한다.
-    """
     point = from_shape(ignition, srid=SRID)
     incident = Incident(
         ignition_point=point,
@@ -93,7 +86,6 @@ def create_incident(
 
 
 def list_intake_records(session: Session, incident_id: int) -> list[IntakeRecord]:
-    """기관별 접수 기록, 접수 시각 순(같으면 입력 순)."""
     return list(
         session.scalars(
             select(IntakeRecord)
@@ -104,7 +96,6 @@ def list_intake_records(session: Session, incident_id: int) -> list[IntakeRecord
 
 
 def reported_with_key(session: Session, reported_by: int, key: str) -> Incident | None:
-    """같은 보고자가 같은 요청 번호로 이미 만든 산불(재전송)."""
     return session.scalar(
         select(Incident).where(Incident.reported_by == reported_by, Incident.idempotency_key == key)
     )
@@ -120,8 +111,6 @@ def get_incident(session: Session, incident_id: int) -> Incident:
 def current_perimeter(
     session: Session, incident_id: int, *, before_version: int | None = None
 ) -> FirePerimeter:
-    """현재 화선 = 정정되지 않은 것 중 버전이 가장 큰 행(없으면 v0 발화점).
-    before_version을 주면 그 버전보다 앞선 것 중에서(정정할 화선의 직전 화선)."""
     q = (
         select(FirePerimeter)
         .where(FirePerimeter.incident_id == incident_id, FirePerimeter.corrected_at.is_(None))
@@ -143,8 +132,6 @@ def perimeter_shape(session: Session, perimeter_id: int) -> BaseGeometry:
 def latest_proposal(
     session: Session, incident_id: int, *, before_prediction: int | None = None
 ) -> Proposal | None:
-    """직전 제안서 = 그 산불에서 id가 가장 큰 행.
-    before_prediction을 주면 그 예측보다 앞선 예측의 제안서 중에서."""
     q = select(Proposal).where(Proposal.incident_id == incident_id)
     if before_prediction is not None:
         q = q.where(Proposal.prediction_id < before_prediction)
@@ -152,7 +139,6 @@ def latest_proposal(
 
 
 def incident_names(session: Session, incident: Incident) -> tuple[str, str]:
-    """(시군구, 읍면동) 이름 — 산불 이름 「의성군 안평면 산불 (2025-03-22)」에 쓴다."""
     row = session.execute(
         text(
             "SELECT s.name, e.name FROM admin_areas e JOIN admin_areas s ON s.id = e.parent_id"
@@ -164,21 +150,18 @@ def incident_names(session: Session, incident: Incident) -> tuple[str, str]:
 
 
 def incident_name(session: Session, incident: Incident) -> str:
-    """「의성군 안평면 산불 (2025-03-22)」 — 발생 날짜, 없으면 접수 날짜(한국 시간)."""
     sigungu, emd = incident_names(session, incident)
     day = (incident.started_at or incident.reported_at).astimezone(KST)
     return f"{sigungu} {emd} 산불 ({day:%Y-%m-%d})"
 
 
 def parent_of(session: Session, admin_area_id: int) -> int | None:
-    """행정구역의 상위 id(읍면동 → 시군구)."""
     return session.scalar(
         text("SELECT parent_id FROM admin_areas WHERE id = :id"), {"id": admin_area_id}
     )
 
 
 def sigungu_of(session: Session, incident: Incident) -> int | None:
-    """산불(발화 읍면동)의 시군구 id — 관할 비교용."""
     return parent_of(session, incident.admin_area_id)
 
 
@@ -190,7 +173,6 @@ def list_incidents(
     after: tuple[datetime, int] | None,
     limit: int,
 ) -> list[Incident]:
-    """접수 시각 · id 내림차순, limit + 1개. sigungu_id가 있으면 그 관할 산불만."""
     q = select(Incident).order_by(Incident.reported_at.desc(), Incident.id.desc()).limit(limit + 1)
     if status is not None:
         q = q.where(Incident.status == status)
@@ -213,7 +195,6 @@ def add_perimeter(
     observed_at: datetime,
     reported_by: int,
 ) -> FirePerimeter:
-    """실측 화선을 다음 버전으로 넣는다(정정도 덮어쓰지 않고 새 버전)."""
     last = session.scalar(
         select(func.max(FirePerimeter.version_no)).where(FirePerimeter.incident_id == incident_id)
     )
@@ -232,7 +213,6 @@ def add_perimeter(
 def list_perimeters(
     session: Session, incident_id: int, *, before_version: int | None, limit: int
 ) -> list[FirePerimeter]:
-    """버전 내림차순(정정된 버전 · v0 포함), limit + 1개."""
     q = (
         select(FirePerimeter)
         .where(FirePerimeter.incident_id == incident_id)
@@ -245,7 +225,6 @@ def list_perimeters(
 
 
 def latest_prediction(session: Session, incident_id: int) -> tuple[int, int] | None:
-    """(최신 예측 id, 그 예측의 시작 화선 버전). 예측이 없으면 None."""
     row = session.execute(
         select(Prediction.id, FirePerimeter.version_no)
         .join(FirePerimeter, FirePerimeter.id == Prediction.perimeter_id)
@@ -257,13 +236,11 @@ def latest_prediction(session: Session, incident_id: int) -> tuple[int, int] | N
 
 
 def situation_revision(session: Session, incident_id: int) -> str:
-    """상황 버전(동시 수정 방지 토큰). 지금은 최신 정정 id."""
     correction = latest_correction(session, incident_id)
     return f"rev-{correction[0] if correction else 0}"
 
 
 def latest_correction(session: Session, incident_id: int) -> tuple[int, datetime] | None:
-    """(최신 상황 정정 id, 저장 시각)."""
     row = session.execute(
         text(
             "SELECT id, created_at FROM situation_corrections WHERE incident_id = :i"

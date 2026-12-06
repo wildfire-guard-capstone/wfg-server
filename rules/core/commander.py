@@ -1,53 +1,39 @@
-"""지휘권자: 피해면적과 불이 걸친 지역으로 정한다.
-
-대응단계와 떼어 판정한다. 근거: 매뉴얼 p.72 단서 ①② · 산림재난방지법 제34조② ·
-시행령 제21조① · p.114. 조건이 여러 개 맞으면 더 높은 지휘권자로 정하고, 그 지휘권자를
-만든 조건은 모두 이유로 남긴다.
-"""
-
 from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import IntEnum, StrEnum
 
-LARGE_FIRE_HA = 100.0  # 대형산불 → 시·도지사
-NATIONAL_HA = 1000.0  # → 산림청장
+LARGE_FIRE_HA = 100.0
+NATIONAL_HA = 1000.0
 FOREST_SERVICE_HEAD = "산림청장"
 
 
 class Level(IntEnum):
-    LOCAL = 0  # 관할 시장·군수·구청장
-    SIDO = 1  # 시·도지사
-    NATIONAL = 2  # 산림청장
+    LOCAL = 0
+    SIDO = 1
+    NATIONAL = 2
 
 
 class ReasonKind(StrEnum):
-    SPAN_SIDO = "span_sido"  # 2개 이상 시·도
-    SPAN_SIGUNGU = "span_sigungu"  # 2개 이상 시·군·구
+    SPAN_SIDO = "span_sido"
+    SPAN_SIGUNGU = "span_sigungu"
     AREA = "area"
 
 
 @dataclass(frozen=True)
 class Reason:
     kind: ReasonKind
-    names: tuple[str, ...] = ()  # 걸친 지역 이름(SPAN_*)
-    threshold_ha: float | None = None  # 넘은 면적 기준(AREA)
+    names: tuple[str, ...] = ()
+    threshold_ha: float | None = None
 
 
 @dataclass(frozen=True)
 class Commander:
     level: Level
-    title: str  # 의성군수, 경상북도지사, 산림청장
-    reasons: tuple[Reason, ...]  # LOCAL이면 비어 있음
+    title: str
+    reasons: tuple[Reason, ...]
 
 
 def head_title(region: str) -> str:
-    """지역 이름으로 그 지역 장의 직함을 만든다.
-
-    1. 이름 끝 글자를 본다
-    2. 군 → 군수, 구 → 구청장, 시 → 시장, 도 → 지사를 붙인다
-       (의성군수 · 중구청장 · 안동시장 · 대구광역시장 · 경상북도지사)
-    3. 어디에도 안 맞으면 오류
-    """
     for suffix, head in (("군", "수"), ("구", "청장"), ("시", "장"), ("도", "지사")):
         if region.endswith(suffix):
             return region + head
@@ -55,11 +41,8 @@ def head_title(region: str) -> str:
 
 
 def decide_commander(area_ha: float, sido: Sequence[str], sigungu: Sequence[str]) -> Commander:
-    """한 범위의 지휘권자를 정한다: 현재 화선(지금) 또는 P5(곧)."""
-    # 1
     if not sido or not sigungu:
         raise ValueError("범위는 시·도와 시·군·구에 하나 이상 걸쳐야 한다")
-    # 2
     conditions = (
         (Level.NATIONAL, len(sido) >= 2, Reason(ReasonKind.SPAN_SIDO, names=tuple(sido))),
         (Level.NATIONAL, area_ha >= NATIONAL_HA, Reason(ReasonKind.AREA, threshold_ha=NATIONAL_HA)),
@@ -67,9 +50,8 @@ def decide_commander(area_ha: float, sido: Sequence[str], sigungu: Sequence[str]
         (Level.SIDO, area_ha >= LARGE_FIRE_HA, Reason(ReasonKind.AREA, threshold_ha=LARGE_FIRE_HA)),
     )
     met = [(level, reason) for level, holds, reason in conditions if holds]
-    level = max((lv for lv, _ in met), default=Level.LOCAL)  # 3
-    reasons = tuple(r for lv, r in met if lv == level)  # 4
-    # 5
+    level = max((lv for lv, _ in met), default=Level.LOCAL)
+    reasons = tuple(r for lv, r in met if lv == level)
     if level is Level.NATIONAL:
         title = FOREST_SERVICE_HEAD
     elif level is Level.SIDO:
@@ -80,22 +62,11 @@ def decide_commander(area_ha: float, sido: Sequence[str], sigungu: Sequence[str]
 
 
 def handover_steps(by_p: Sequence[Commander]) -> list[tuple[int, Commander]]:
-    """구간마다 정한 지휘권자에서 지휘권자가 올라가는 구간을 찾는다.
-
-    `by_p[i]` = Pi 범위로 정한 지휘권자(0 = 현재 화선). 결과 = (처음 올라간 구간, 그 지휘권자).
-    지휘권자가 바뀌는 시각을 「곧(P5)」 하나로만 넘기면 LLM이 「5시간 뒤 이관」으로 쓴다.
-
-    1. 지금(0번) 지휘권자에서 시작한다
-    2. 1번부터 차례로 보며 앞보다 높은 지휘권자가 처음 나오는 구간을 남긴다.
-       이유는 그 구간에서 그 지휘권자를 만든 조건이다(면적 · 걸친 지역 중 먼저 맞은 것)
-    3. 같거나 낮으면 건너뛴다(범위가 누적이라 내려가지 않음).
-       기준을 끝까지 안 넘으면 빈 목록, 두 단계를 넘으면 두 개
-    """
     if not by_p:
         raise ValueError("지휘권자가 하나 이상 있어야 한다(0 = 현재 화선)")
     steps = []
-    top = by_p[0]  # 1
-    for p, c in enumerate(by_p[1:], start=1):  # 2 · 3
+    top = by_p[0]
+    for p, c in enumerate(by_p[1:], start=1):
         if c.level > top.level:
             steps.append((p, c))
             top = c

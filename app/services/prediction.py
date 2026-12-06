@@ -1,6 +1,3 @@
-"""예측 돌리기: 현재 화선에서 기상을 받고 예측 제공자를 불러 P1 ~ P8을 저장하고,
-그 예측으로 제안서를 만든다."""
-
 import logging
 from collections.abc import Callable
 from contextlib import AbstractContextManager
@@ -45,8 +42,6 @@ SessionFactory = Callable[[], AbstractContextManager[Session]]
 
 
 def fetch_weather(session: Session, incident_id: int, provider: WeatherProvider) -> Weather:
-    """현재 화선 기준 9시간 기상(0시 = 화선 관측 시각을 내림한 정시, 기준점 = 발화점).
-    받지 못하면 WeatherUnavailable, 모양이 틀리면 ValueError."""
     incident = incidents.get_incident(session, incident_id)
     perimeter = incidents.current_perimeter(session, incident_id)
     request = WeatherRequest(
@@ -56,11 +51,6 @@ def fetch_weather(session: Session, incident_id: int, provider: WeatherProvider)
 
 
 def elmfire_source_from_settings(name: str | None = None) -> ElmfireWeatherSource:
-    """ELMFIRE 기상 출처를 고른다 — 실시간(stations) ↔ 시연(deck)을 갈아 끼우는 자리.
-
-    name이 없으면 설정 PREDICTOR_WEATHER_FIELD. 예측마다 다른 출처를 쓰려면 이름을 넘긴다
-    spread는 쓸 때만 불러온다(API 이미지).
-    """
     s = get_settings()
     name = name or s.predictor_weather_field
     if name == "stations":
@@ -84,27 +74,20 @@ def build_elmfire_weather(
     source: ElmfireWeatherSource,
     provider: WeatherProvider | None = None,
 ) -> ElmfireWeatherInput:
-    """현재 화선 기준 ELMFIRE 기상 입력 — 예측 요청 때 만든다(못 만들면 요청이 503).
-
-    1. 0시 = 화선 관측 시각, 발화점 = 저장 · 판정용 9시간을 꺼낼 칸, 격자 = 덱 기상 격자
-    2. 출처가 서버 기상을 쓰면(deck: 기온 · 습도 · 강수) provider로 먼저 받는다
-    3. 출처로 입력을 만들고 모양을 검사한다
-    받지 못하면 WeatherUnavailable, 설정 · 모양이 틀리면 ValueError.
-    """
     deck = get_settings().predictor_deck
     if not deck:
         raise ValueError("PREDICTOR=elmfire에는 PREDICTOR_DECK(덱 폴더)이 필요합니다")
-    incident = incidents.get_incident(session, incident_id)  # 1
+    incident = incidents.get_incident(session, incident_id)
     perimeter = incidents.current_perimeter(session, incident_id)
     base_at = perimeter.observed_at.astimezone(KST)
     site = site_of(to_shape(incident.ignition_point))
     server = None
-    if source.uses_server_weather:  # 2
+    if source.uses_server_weather:
         if provider is None:
             raise ValueError(f"기상 출처 {source.name}에는 서버 기상(WEATHER)이 필요합니다")
         server = fetch_weather(session, incident_id, provider)
     profile = deck_weather_profile(Path(deck))
-    inp = source.build(ElmfireWeatherRequest(base_at, site, profile, server))  # 3
+    inp = source.build(ElmfireWeatherRequest(base_at, site, profile, server))
     return check_input(inp, profile)
 
 
@@ -118,28 +101,18 @@ def run_prediction(
     elmfire_weather: ElmfireWeatherInput | None = None,
     mode: str | None = None,
 ) -> int:
-    """예측 id를 돌려준다. 커밋은 부르는 쪽이 한다. mode는 이벤트 로그에 남긴다.
-
-    1. 현재 화선(없으면 v0 발화점) = P0, 그 관측 시각 = 0시
-    2. 예측 제공자에 넘긴다 — 어떤 예측이든 같은 약속(app.predict.base). 받은 기상(weather)이
-       있으면 같이 넘겨 그 기상으로 계산한다(없으면 예측 제공자의 고정값).
-       ELMFIRE는 요청 때 만든 기상 입력(elmfire_weather)을 쓴다
-    3. 검사(8개 · 면 · 누적) 후 저장. 기상은 예측에 실제로 쓴 값(결과의 weather) →
-       규칙 엔진 · 제안서가 예측과 같은 기상을 쓴다
-    """
     incident = incidents.get_incident(session, incident_id)
-    perimeter = incidents.current_perimeter(session, incident_id)  # 1
+    perimeter = incidents.current_perimeter(session, incident_id)
     start = to_shape(perimeter.geom)
     base_at = perimeter.observed_at.astimezone(KST)
     site = site_of(to_shape(incident.ignition_point))
     request = PredictionRequest(start, base_at, site, weather, elmfire_weather)
-    result = predictor.predict(request)  # 2
-    # 위험도용 지상관측(기압 · 지면온도 · 7일 강수)을 같이 남긴다(고정값이면 받지 않음)
+    result = predictor.predict(request)
     if result.weather.get("source") != "FIXED" and (surface := surface_from_settings(base_at)):
         result = replace(result, weather={**result.weather, SURFACE: surface})
     if mode:
         result = replace(result, meta={**result.meta, "mode": mode})
-    return predictions.save_prediction(  # 3
+    return predictions.save_prediction(
         session,
         incident_id=incident_id,
         perimeter_id=perimeter.id,
@@ -150,14 +123,10 @@ def run_prediction(
     )
 
 
-# 예측 모드(mode, app.schemas.prediction.PredictionMode) → ELMFIRE 기상 출처.
-# 모드가 없으면 서버 기본 설정(PREDICTOR · WEATHER · PREDICTOR_WEATHER_FIELD)을 따른다.
 MODE_SOURCES = {"LIVE": "stations", "DEMO_ELMFIRE": "deck"}
 
 
 def elmfire_predictor_from_settings() -> Predictor:
-    """ELMFIRE 예측. ELMFIRE_WORKER_URL이 있으면 worker 컨테이너로 보내고,
-    없으면 같은 프로세스에서 돌린다(PREDICTOR_DECK · ELMFIRE_BIN)."""
     s = get_settings()
     if s.elmfire_worker_url:
         from app.predict.elmfire_remote import ElmfireWorker
@@ -172,10 +141,6 @@ def elmfire_predictor_from_settings() -> Predictor:
 
 
 def predictor_from_settings(mode: str | None = None) -> Predictor:
-    """예측 제공자를 고른다 — 갈아 끼우는 자리.
-
-    모드(LIVE · DEMO_ELMFIRE)가 있으면 ELMFIRE, 없으면 설정(PREDICTOR · PREDICTOR_PATH …).
-    """
     s = get_settings()
     if mode in MODE_SOURCES or s.predictor == "elmfire":
         return elmfire_predictor_from_settings()
@@ -188,8 +153,6 @@ def predictor_from_settings(mode: str | None = None) -> Predictor:
 
 
 def writer_from_settings() -> ProposalWriter:
-    """설정(PROPOSAL_WRITER)으로 제안 작성기를 고른다 — 제안 작성기를 갈아 끼우는 자리.
-    agent는 vLLM(LLM_URL) · 근거 서버(EVIDENCE_URL)를 부른다."""
     s = get_settings()
     if s.proposal_writer != "agent":
         return get_writer(s.proposal_writer)
@@ -204,20 +167,16 @@ def writer_from_settings() -> ProposalWriter:
 
 
 def known_names() -> set[str]:
-    """제안 문장의 이름 검사(agent.check)에 쓰는 지명 목록 — 작성기가 쓸 때 부른다."""
     with SessionLocal() as db:
         return base_data.known_names(db)
 
 
 def reader_of(db: Session, incident_id: int) -> str:
-    """제안서를 읽는 사람 = 산불이 난 시군구의 단체장(의성군 → 의성군수).
-    계정에는 직함 칸이 없다."""
     sigungu, _ = incidents.incident_names(db, incidents.get_incident(db, incident_id))
     return head_of(sigungu)
 
 
 def _check_still_current(db: Session, incident_id: int, perimeter_id: int) -> None:
-    """예측 저장 직전 재검사: 그사이 종료되거나 화선이 바뀌었으면 이 예측을 저장하지 않는다."""
     incident = db.get(Incident, incident_id)
     db.refresh(incident)
     if incident.status is IncidentStatus.ENDED:
@@ -227,10 +186,7 @@ def _check_still_current(db: Session, incident_id: int, perimeter_id: int) -> No
 
 
 def _judge(db: Session, incident_id: int, prediction_id: int) -> tuple[LlmInput | None, int | None]:
-    """규칙 엔진을 돌려 산불 대응단계를 정한다(예측과 같이 저장 — 제안서를 기다리지 않고 보이게).
-    (엔진 결과, 그때 본 최신 정정 id). 엔진이 실패하면 결과는 None: 예측은 그대로 저장하고,
-    제안서 작업이 엔진을 다시 돌려 그 실패를 알린다."""
-    seen = _correction_id(db, incident_id)  # 상황을 읽기 전 — 그 뒤 들어온 정정을 놓치지 않게
+    seen = _correction_id(db, incident_id)
     try:
         with db.begin_nested():
             llm_input = run_engine(
@@ -253,8 +209,6 @@ def _correction_id(db: Session, incident_id: int) -> int | None:
 
 
 def _risk_check(db: Session, prediction_id: int) -> None:
-    """위험도 단계. 지금은 저장하지 않고(조회 때 계산) 계산되는지만 본다.
-    위험도는 제안의 입력이 아니라 실패해도 예측은 성공으로 둔다."""
     try:
         compute_risk(db, db.get(Prediction, prediction_id))
     except Exception:  # noqa: BLE001
@@ -262,10 +216,9 @@ def _risk_check(db: Session, prediction_id: int) -> None:
 
 
 def _error_of(exc: Exception, op: operations.Operation) -> dict[str, str]:
-    """작업 실패 → 작업의 error. 어느 단계에서 났는지로 나눈다."""
     if isinstance(exc, ApiError):
         return {"code": exc.code, "message": exc.message}
-    if op.stage == "SPREAD" and isinstance(exc, ValueError):  # 예측 결과 검사(8개 · 면 · 누적)
+    if op.stage == "SPREAD" and isinstance(exc, ValueError):
         return {"code": "PREDICTION_INVALID", "message": str(exc)}
     log.exception("예측 작업 실패 (%s, %s 단계)", op.id, op.stage)
     return {"code": "INTERNAL_ERROR", "message": "예측 중 오류가 발생했습니다."}
@@ -279,7 +232,6 @@ def run_prediction_operation(
     elmfire_weather: ElmfireWeatherInput | None = None,
     mode: str | None = None,
 ) -> None:
-    """예측 작업 = 두 묶음."""
     operations.update(op, status="RUNNING", stage="SPREAD")
     with session_factory() as db:
         try:
@@ -300,7 +252,7 @@ def run_prediction_operation(
             operations.update(op, stage="COMMIT")
             _check_still_current(db, op.incident_id, perimeter_id)
             db.commit()
-        except Exception as exc:  # noqa: BLE001 — 어떤 실패든 작업 실패로 알린다
+        except Exception as exc:  # noqa: BLE001
             db.rollback()
             error = _error_of(exc, op)
             event_logs.add(
@@ -318,8 +270,8 @@ def run_prediction_operation(
         "PROPOSAL_REGENERATION",
         {
             "prediction_id": str(pid),
-            "mode": mode,  # 요청한 모드, null = 서버 기본 설정
-            "predictor": predictor.name,  # 실제로 쓴 예측(file · elmfire)
+            "mode": mode,
+            "predictor": predictor.name,
         },
     )
     run_proposal_operation(
@@ -340,21 +292,10 @@ def run_proposal_operation(
     llm_input: LlmInput | None = None,
     seen_correction_id: int | None = None,
 ) -> None:
-    """제안서 만들기: 규칙 엔진(RULES) → 제안 작성(PROPOSAL_GENERATION) → 저장(COMMIT).
-
-    예측 뒤(correction_id 없음, 예측 때 돌린 엔진 결과 llm_input을 그대로 씀)와 상황 정정 뒤
-    (correction_id, 같은 예측 + 지금 상황)가 같이 쓴다. 저장 직전에 종료 · 새 예측이 있으면 저장하지
-    않고, 정정 뒤라면 더 새로운 정정이 있어도 저장하지 않는다. 그사이 새 화선이 보고된 것은 막지
-    않는다 — 제안서는 제 예측(화선 버전)에 딸리고, 화면은 「재예측 필요」를 보인다.
-    실패하면 PROPOSAL_FAILED만 남기고 예측 · 정정은 그대로다.
-    """
     operations.update(op, status="RUNNING", stage="RULES")
     with session_factory() as db:
         try:
-            # 트랜잭션을 지금 연다 → 제안서 created_at = 만들기 시작한 때. 만드는 동안 들어온 정정은
-            # 그보다 늦으므로 proposal_stale이 되어 다시 만들 수 있다(끝난 때로 찍히면 놓친다)
             db.execute(select(func.now()))
-            # 예측 때 엔진을 돌린 뒤 정정이 들어왔으면 그 상황으로 엔진을 다시 돌린다
             if llm_input is None or _correction_id(db, op.incident_id) != seen_correction_id:
                 llm_input = run_engine(
                     db,
@@ -363,7 +304,6 @@ def run_proposal_operation(
                     prediction_id=prediction_id,
                 )
             operations.update(op, stage="PROPOSAL_GENERATION")
-            # 상황 정정 뒤(같은 예측): 입력이 그대로인 항목은 직전 제안을 그대로 쓴다
             prev = reusable_items(db, prediction_id) if correction_id is not None else None
             written = writer_from_settings().write(llm_input, prev)
             operations.update(op, stage="COMMIT")
@@ -390,7 +330,7 @@ def run_proposal_operation(
                 correction_id=correction_id,
             )
             db.commit()
-        except Exception as exc:  # noqa: BLE001 — 어떤 실패든 작업 실패로 알린다
+        except Exception as exc:  # noqa: BLE001
             db.rollback()
             if isinstance(exc, ApiError):
                 error = {"code": exc.code, "message": exc.message}

@@ -1,11 +1,3 @@
-"""S2 진화 우선지역 · 보호대상 · 시설 보호: 엔진 JSON 묶음에서 S2 입력을 만든다.
-
-판정하지 않는다. `villages` · `vulnerable`(5시간 안) · `houses` · `protected`(8시간 안)에서 고른다.
-진화 우선순위 묶음(① 인명 ② 국가기간시설 · 문화유산 ③ 가옥 등 재산)은 매뉴얼 p.77의 고정 표로
-붙이는 이름이다(이름 바꾸기). 보호 조치와 요청 기관은 LLM이 p.79 · p.95로 쓴다.
-관할 소방서 등 관할 이름은 `jurisdiction`으로 함께 넘긴다.
-"""
-
 from typing import Any
 
 from rules.items.e1 import village_targets
@@ -72,14 +64,6 @@ def _power(r: dict[str, Any], p8_until: str) -> dict[str, Any]:
 
 
 def s2_input(bundles: dict[str, Any]) -> dict[str, Any]:
-    """S2 입력을 만든다. 5시간 범위는 늘 있으므로 늘 만든다.
-
-    1. ① 인명 = 이미 닿음 + 5시간 안 마을 · 그 마을 취약시설
-    2. ③ 주택 = 5시간 안 주택(리별)
-    3. ② 송전선 · 변전소 · 전통사찰 · 국가유산 = 8시간 안
-    4. 상황 = 있는 순위의 이름(p.77 고정 표). 아무것도 없으면 forest_only
-    5. 관할 이름(주택 주변 소방차 배치를 요청할 관할 소방서 등)을 옮긴다
-    """
     v, vul, h, pr = (
         bundles["villages"],
         bundles["vulnerable"],
@@ -88,11 +72,11 @@ def s2_input(bundles: dict[str, Any]) -> dict[str, Any]:
     )
     p8_until = bundles["time"]["until"][8]
     facts = {
-        "life": {  # 1
+        "life": {
             "villages": [_life_village(r) for r in v["burning"] + v["p5"]],
             "vulnerable": [_life_facility(r) for r in vul["in_range"] if r["zone"] != "p8"],
         },
-        "houses": {  # 2
+        "houses": {
             "in_p5": [
                 {"village": r["village"], "houses": r["houses"]}
                 for r in h["within_p5"]["by_village"]
@@ -100,7 +84,7 @@ def s2_input(bundles: dict[str, Any]) -> dict[str, Any]:
             "in_p5_total": h["within_p5"]["total"],
             "count_basis": COUNT_BASIS if h["is_minimum"] else "",
         },
-        "power": [_power(r, p8_until) for r in pr["power_lines"]],  # 3
+        "power": [_power(r, p8_until) for r in pr["power_lines"]],
         "substations": [_place(r) for r in pr["substations"]],
         "temple": [_place(r) for r in pr["temples"]],
         "heritage": {
@@ -108,9 +92,9 @@ def s2_input(bundles: dict[str, Any]) -> dict[str, Any]:
             "in_p8": pr["heritage"]["in_p8"],
             "items": [_place(r) for r in pr["heritage"]["items"]],
         },
-        "jurisdiction": jurisdiction(bundles),  # 5
+        "jurisdiction": jurisdiction(bundles),
     }
-    status = []  # 4
+    status = []
     if facts["life"]["villages"]:
         status.append("life")
     if facts["power"] or facts["substations"] or facts["temple"] or facts["heritage"]["items"]:
@@ -142,7 +126,6 @@ def _targets(v: dict[str, Any], vul: dict[str, Any], pr: dict[str, Any]) -> list
 
 
 def _finding(facts: dict[str, Any], v: dict[str, Any], vul: dict[str, Any]) -> str:
-    """「① 인명: 마을 7곳 · 취약시설 7곳 ② 154 kV 송전선 … 2.0 km · 운람사(전통사찰) ③ 주택 …」."""
     parts = []
     if facts["life"]["villages"]:
         n_v, n_f = v["totals"]["within_p5"]["count"], vul["counts"]["within_p5"]

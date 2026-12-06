@@ -1,5 +1,3 @@
-"""산불 · 화선 DTO: Incident · IncidentSummary · Perimeter와 요청 본문."""
-
 from typing import Any, Literal
 
 from pydantic import AwareDatetime, BaseModel, Field, model_validator
@@ -59,9 +57,7 @@ class IncidentOut(BaseModel):
     needs_reprediction: bool
     proposal_stale: bool
     situation_revision: str
-    # 진행 중인 예측 작업(작업 조회로 진행을 본다). 화면을 다시 열어도 진행 표시를 이어 간다
     running_operation_id: str | None
-    # 기관별 접수 기록. 접수 시각 순
     intake_records: list[IntakeRecordOut]
 
 
@@ -99,16 +95,13 @@ class IncidentCreateIn(In):
     reported_at: AwareDatetime
     report_text: str | None = None
     reporter_org: str | None = Field(None, max_length=100)
-    # 신고 기관명과 둘 중 하나는 필수. 기관이 신고하면 성명을 모를 수 있다
     reporter_name: str | None = Field(None, max_length=50)
     reporter_phone: str = Field(min_length=1, max_length=20)
     initial_perimeter: InitialPerimeterIn | None = None
-    # 기관별 접수 기록. 없으면 빈 목록
     intake_records: list[IntakeRecordIn] = Field(default_factory=list, max_length=20)
 
     @model_validator(mode="after")
     def _org_or_name(self) -> "IncidentCreateIn":
-        """신고 기관명 · 신고자 성명 중 하나는 있어야 한다(공백만 있으면 없는 것)."""
         if not (self.reporter_org or "").strip() and not (self.reporter_name or "").strip():
             raise ValueError("신고 기관명과 신고자 성명 중 하나는 필요합니다.")
         return self
@@ -121,9 +114,9 @@ class IncidentEndIn(In):
 class PerimeterReportIn(In):
     """실측 화선 보고."""
 
-    geometry: Geometry  # Polygon · MultiPolygon(EPSG:4326)
+    geometry: Geometry
     observed_at: AwareDatetime
-    expected_perimeter_id: int = Field(gt=0)  # 화면이 본 현재 화선(그사이 바뀌었으면 409)
+    expected_perimeter_id: int = Field(gt=0)
 
 
 class PerimeterCorrectionIn(In):

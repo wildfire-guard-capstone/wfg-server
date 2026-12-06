@@ -1,5 +1,3 @@
-"""라우터 공통 의존성: DB 세션, 로그인 사용자, 역할 검사."""
-
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 from typing import Annotated
@@ -23,7 +21,6 @@ _bearer = HTTPBearer(auto_error=False)
 def current_user(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)], db: Db
 ) -> User:
-    """토큰을 확인하고 매 요청 DB에서 계정을 다시 읽는다(역할 · 회수 · 잠금은 DB 값)."""
     if credentials is None:
         raise ApiError(401, "UNAUTHORIZED", "로그인이 필요합니다.")
     try:
@@ -43,7 +40,6 @@ def current_user(
 
 
 def require_roles(*roles: str):
-    """허용 역할(COMMANDER · VIEWER · REPORTER · ADMIN)만 통과하는 의존성 타입."""
     allowed = {UserRole[r] for r in roles}
 
     def _check(user: Annotated[User, Depends(current_user)]) -> User:
@@ -58,12 +54,10 @@ AnyUser = require_roles("COMMANDER", "VIEWER", "REPORTER", "ADMIN")
 
 
 def no_store(response: Response) -> None:
-    """계정 · 로그 응답은 브라우저 · 중간 서버에 저장하지 않게."""
     response.headers["Cache-Control"] = "no-store"
 
 
 def get_session_factory() -> Callable[[], AbstractContextManager[Session]]:
-    """뒤에서 도는 작업(예측)이 쓸 세션 만들기."""
     return SessionLocal
 
 

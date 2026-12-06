@@ -1,13 +1,3 @@
-"""엔진 JSON 묶음: 공통 결과(ctx)를 주제별 고정 모양 JSON으로 바꾼다.
-
-엔진은 항목을 모른다. 묶음은 사실과 기준 판정만 담고, 할 일의 이름(협의 · 인계 등)은
-붙이지 않는다 — 그것은 LLM이 매뉴얼로 정한다. 항목 입력(items/)은 이 묶음에서
-고르기 · 옮겨 담기 · 이름 바꾸기 · 틀 채우기만 한다.
-
-고정 모양: 키는 늘 있다. 없으면 `[]` · `0` · `false` · `null`. 묶음마다 `basis`(판정 근거
-청크 ID) · `unknown`(모르는 칸과 이유)을 둔다. 묶음 하나 = 파일 하나.
-"""
-
 from typing import Any
 
 from rules.bundles.agencies import agencies_bundle
@@ -30,7 +20,6 @@ from rules.context import Context
 
 
 def build_bundles(ctx: Context) -> dict[str, Any]:
-    """공통 결과를 엔진 JSON(주제별 묶음)으로 바꾼다. `proposals.context`에 그대로 저장한다."""
     return {
         "time": time_bundle(ctx),
         "area": area_bundle(ctx),

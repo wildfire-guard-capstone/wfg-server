@@ -1,5 +1,3 @@
-"""ELMFIRE worker의 받는 곳 — API가 만든 기상 입력으로 ELMFIRE를 돌려 P1 ~ P8을 돌려준다."""
-
 import json
 import logging
 import os
@@ -13,11 +11,10 @@ from app.predict.base import Predictor
 from app.predict.elmfire_wire import pack_error, pack_result, unpack_request
 
 log = logging.getLogger("elmfire-worker")
-MAX_BODY = 64 * 1024 * 1024  # 요청 몸통 상한(의성 덱 기상 입력은 압축해 1 MB 안팎)
+MAX_BODY = 64 * 1024 * 1024
 
 
 def predictor_from_env() -> Predictor:
-    """환경 변수로 ELMFIRE 예측을 만든다. spread · rasterio는 worker 이미지에만 있다."""
     from app.predict.elmfire import ElmfirePredictor
 
     return ElmfirePredictor(
@@ -30,7 +27,6 @@ def predictor_from_env() -> Predictor:
 
 
 def make_server(address: tuple[str, int], predictor: Predictor) -> ThreadingHTTPServer:
-    """받는 곳을 만든다. 상태 확인은 실행 중에도 바로 답하고, 실행은 잠금으로 하나씩."""
     lock = threading.Lock()
 
     class Handler(BaseHTTPRequestHandler):
@@ -41,18 +37,17 @@ def make_server(address: tuple[str, int], predictor: Predictor) -> ThreadingHTTP
             self.end_headers()
             self.wfile.write(body)
 
-        def do_GET(self) -> None:  # noqa: N802 — http.server 규칙
+        def do_GET(self) -> None:  # noqa: N802
             if self.path != "/health":
                 self._send(404, pack_error("NOT_FOUND", self.path))
                 return
             self._send(200, json.dumps({"ok": True, "busy": lock.locked()}).encode())
 
         def do_POST(self) -> None:  # noqa: N802
-            """1. 몸통 읽기 · 풀기 2. 잠금(앞 실행을 기다림) 안에서 ELMFIRE 3. 결과 보내기."""
             if self.path != "/run":
                 self._send(404, pack_error("NOT_FOUND", self.path))
                 return
-            n = int(self.headers.get("Content-Length") or 0)  # 1
+            n = int(self.headers.get("Content-Length") or 0)
             if not 0 < n <= MAX_BODY:
                 self._send(413, pack_error("PREDICTION_INVALID", f"요청 크기 {n} 바이트"))
                 return
@@ -62,10 +57,10 @@ def make_server(address: tuple[str, int], predictor: Predictor) -> ThreadingHTTP
                 self._send(422, pack_error("PREDICTION_INVALID", str(e)))
                 return
             asked = time.monotonic()
-            with lock:  # 2
+            with lock:
                 waited = time.monotonic() - asked
                 status, body = self._run(request, waited)
-            self._send(status, body)  # 3
+            self._send(status, body)
 
         def _run(self, request, waited: float) -> tuple[int, bytes]:
             try:
@@ -74,7 +69,7 @@ def make_server(address: tuple[str, int], predictor: Predictor) -> ThreadingHTTP
                 return 422, pack_error("PREDICTION_INVALID", str(e))
             except TimeoutError as e:
                 return 504, pack_error("ELMFIRE_TIMEOUT", str(e))
-            except Exception as e:  # noqa: BLE001 — 어떤 실패든 API에 알린다
+            except Exception as e:  # noqa: BLE001
                 log.exception("ELMFIRE 실행 실패")
                 return 500, pack_error("ELMFIRE_FAILED", f"{type(e).__name__}: {str(e)[:500]}")
             log.info("P1 ~ P8 완료: ELMFIRE %s초, 기다림 %.1f초", result.meta.get("wall_s"), waited)
@@ -91,7 +86,6 @@ def make_server(address: tuple[str, int], predictor: Predictor) -> ThreadingHTTP
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
     port = int(os.environ.get("WORKER_PORT", "8080"))
-    # 컨테이너 안의 모든 주소에서 받는다 — compose가 포트를 밖에 열지 않아 같은 네트워크만 닿는다
     server = make_server(("0.0.0.0", port), predictor_from_env())  # noqa: S104
     log.info("ELMFIRE worker 시작: 포트 %s", port)
     server.serve_forever()

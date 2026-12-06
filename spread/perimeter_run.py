@@ -1,5 +1,3 @@
-"""Run ELMFIRE on a prepared deck from an observed perimeter (or a point) and cut P0..P8."""
-
 import os
 import re
 import shutil
@@ -24,7 +22,7 @@ class RunResult:
     t_stop_s: float
     adj: float
     wall_s: float
-    toa: np.ndarray  # seconds after band 1, NaN = not burned
+    toa: np.ndarray
     start_mask: np.ndarray
     transform: object
     cell_ha: float
@@ -40,10 +38,8 @@ class RunResult:
 @dataclass
 class Deck:
     folder: Path
-    elmfire: str  # path to the ELMFIRE executable
-    env: dict = field(
-        default_factory=dict
-    )  # PATH / PROJ_DATA / GDAL_DATA for the GDAL tools ELMFIRE calls
+    elmfire: str
+    env: dict = field(default_factory=dict)
 
     @property
     def namelist(self) -> str:
@@ -56,11 +52,7 @@ class Deck:
             return r.profile.copy(), r.read(1).astype("float32")
 
 
-# namelist
-
-
 def _set(text: str, key: str, value: str) -> str:
-    """Replace `KEY = …` (keeps a trailing comment out). Raises if the key is missing."""
     pat = re.compile(rf"^(\s*{re.escape(key)}\s*=\s*)([^!\n]*)(.*)$", re.M)
     if not pat.search(text):
         raise KeyError(key)
@@ -74,11 +66,6 @@ def edit_namelist(
     ignition: tuple[float, float] | None,
     extra: tuple[tuple[float, float, float], ...] = (),
 ) -> str:
-    """Deck namelist → one run: own folders, time window, one point ignition or none (phi start).
-
-    extra = (x, y, t) point ignitions added after the start one (e.g. a second fire that
-    starts later). Each burns at max(t, t_start + 60 s).
-    """
     for key in (
         "FUELS_AND_TOPOGRAPHY_DIRECTORY",
         "WEATHER_DIRECTORY",
@@ -89,7 +76,7 @@ def edit_namelist(
     text = _set(text, "SCRATCH", "'./scratch'")
     text = _set(text, "SIMULATION_TSTART", f"{t_start:.1f}")
     text = _set(text, "SIMULATION_TSTOP", f"{t_stop:.1f}")
-    for key in ("DUMP_SPREAD_RATE", "DUMP_FLIN", "DUMP_CROWN_FIRE"):  # only arrival time is used
+    for key in ("DUMP_SPREAD_RATE", "DUMP_FLIN", "DUMP_CROWN_FIRE"):
         try:
             text = _set(text, key, ".FALSE.")
         except KeyError:
@@ -106,14 +93,7 @@ def edit_namelist(
     return re.sub(r"^\s*NUM_IGNITIONS\s*=.*$", block, text, count=1, flags=re.M)
 
 
-# rasters
-
-
 def rasterize(geom: BaseGeometry, profile: dict) -> np.ndarray:
-    """Cells whose centre is inside geom.
-
-    A start smaller than one cell still burns its centre cell.
-    """
     from rasterio.features import rasterize as _rz
 
     shp = (profile["height"], profile["width"])
@@ -135,7 +115,6 @@ def fill_holes_mask(mask: np.ndarray) -> np.ndarray:
 
 
 def polygonize(mask: np.ndarray, transform, simplify_m: float = 10.0) -> BaseGeometry:
-    """Burned cells → one (multi)polygon without holes, EPSG of the deck (5179 for Uiseong)."""
     from rasterio.features import shapes
 
     filled = fill_holes_mask(mask).astype("uint8")
@@ -150,9 +129,6 @@ def polygonize(mask: np.ndarray, transform, simplify_m: float = 10.0) -> BaseGeo
     return out.simplify(simplify_m, preserve_topology=True) if simplify_m else out
 
 
-# run
-
-
 def run(
     deck: Deck,
     run_dir: Path,
@@ -165,14 +141,6 @@ def run(
     namelist: dict[str, str] | None = None,
     timeout_s: float | None = None,
 ) -> RunResult:
-    """One ELMFIRE run from `start` (Polygon = perimeter, Point = ignition) for `hours`.
-
-    extra_ignitions = (x, y, t) point ignitions besides the start (see edit_namelist).
-    own_inputs = {name: (bands, rasterio profile)} written as inputs/<name>.tif for this run
-      only (e.g. the request's weather instead of the deck's), never into the deck.
-    namelist = {KEY: value} set after the time window (e.g. WS_FILENAME, HOUR_OF_YEAR).
-    timeout_s = stop ELMFIRE after this many seconds (TimeoutError); None = no limit.
-    """
     import rasterio
 
     own_inputs = own_inputs or {}
@@ -232,11 +200,8 @@ def run(
         transform = r.transform
         cell_ha = abs(r.res[0] * r.res[1]) / 10_000
     toa[~(toa > 0)] = np.nan
-    if is_point:  # the ignition cell itself
+    if is_point:
         start_mask = np.isfinite(toa) & (toa <= t_start_s + 1.0)
-        # ELMFIRE leaves no arrival time in the point-ignition cell (neighbours burned
-        # at +10 · +12 · +22 min, the ignition cell stayed empty), so P1 missed the ignition
-        # point. The fire starts there — count that cell as burned from the start.
         row, col = rasterio.transform.rowcol(transform, start.x, start.y)
         if 0 <= row < toa.shape[0] and 0 <= col < toa.shape[1]:
             start_mask[row, col] = True
@@ -255,30 +220,16 @@ def run(
 
 
 def ranges(res: RunResult, start: BaseGeometry, hours: int = 8) -> list[BaseGeometry]:
-    """P0 (the observed start, as given) and P1..P8 polygons cut from one run.
-
-    Pn 모양 = 도착시간 등고선, 면적 = 30 m 칸 수(smooth_range).
-    """
     out = [start]
     for h in range(1, hours + 1):
         poly = smooth_range(res, res.t_start_s + h * HOUR_S)
-        # 누적. 등고선 좌표는 칸 격자에 안 맞아 합칠 때 cm² 단위 오차가 남을 수 있다
-        # (저장 검사 check_slices는 면적 비율로 봐준다)
         out.append(unary_union([poly, out[-1]]))
     return out
 
 
-# 매끈한 범위: 도착시간 등고선 모양 + 칸 면적
-
-
 def _contour_segments(z: np.ndarray, level: float) -> list[tuple]:
-    """칸 가운데 점을 꼭짓점으로 한 격자에서 z = level 선분(행 · 열 좌표).
-
-    마칭 스퀘어: 네 꼭짓점의 안(z <= level) · 밖이 섞인 사각형마다 변 위 교점을 선형 보간으로
-    찾아 잇는다. 안팎이 엇갈린 사각형(교점 4개)은 네 값의 평균으로 짝을 정한다.
-    """
-    a, b = z[:-1, :-1], z[:-1, 1:]  # 위 왼쪽 · 위 오른쪽
-    c, d = z[1:, 1:], z[1:, :-1]  # 아래 오른쪽 · 아래 왼쪽
+    a, b = z[:-1, :-1], z[:-1, 1:]
+    c, d = z[1:, 1:], z[1:, :-1]
     ia, ib, ic, id_ = (a <= level), (b <= level), (c <= level), (d <= level)
     rr, cc = np.nonzero(~((ia == ib) & (ib == ic) & (ic == id_)))
     va, vb, vc, vd = a[rr, cc], b[rr, cc], c[rr, cc], d[rr, cc]
@@ -289,7 +240,6 @@ def _contour_segments(z: np.ndarray, level: float) -> list[tuple]:
             f = (level - p) / (q - p)
         return np.clip(np.nan_to_num(f, nan=0.5), 0.0, 1.0)
 
-    # 변 0 위(a→b) · 1 오른쪽(b→c) · 2 아래(d→c) · 3 왼쪽(a→d)
     pts = [
         (rr + 0.0, cc + t(va, vb)),
         (rr + t(vb, vc), cc + 1.0),
@@ -303,7 +253,7 @@ def _contour_segments(z: np.ndarray, level: float) -> list[tuple]:
         p = [(pts[e][0][i], pts[e][1][i]) for e in range(4) if cut[e][i]]
         if len(p) == 2:
             segs.append((p[0], p[1]))
-        elif len(p) == 4:  # 안장점
+        elif len(p) == 4:
             if ia[i] == centre_in[i]:
                 segs += [(p[0], p[1]), (p[2], p[3])]
             else:
@@ -312,32 +262,25 @@ def _contour_segments(z: np.ndarray, level: float) -> list[tuple]:
 
 
 def smooth_range(res: RunResult, t_s: float, simplify_m: float = 3.0) -> BaseGeometry:
-    """t_s까지 탄 범위를 매끈한 경계로(구멍 메움, 덱 좌표계).
-
-    1. 면적 기준 = 칸 범위(burned_by, 구멍 메움)의 칸 수 × 칸 면적 — 지금까지와 같은 값
-    2. 모양 = 도착시간 등고선(칸 가운데 사이 선형 보간). 시작 화선 칸은 시작 시각으로 본다
-    3. 등고선은 칸 바깥 모서리보다 반 칸쯤 안쪽을 지나므로, 단순화한 뒤 둘레를 고르게 넓혀
-       1의 면적에 맞춘다(이분 탐색, 0 ~ 30 m)
-    """
     from shapely import linestrings
     from shapely import polygonize as shp_polygonize
 
-    mask = fill_holes_mask(res.burned_by(t_s))  # 1
+    mask = fill_holes_mask(res.burned_by(t_s))
     if not mask.any():
         return Polygon()
     target = float(mask.sum()) * abs(res.transform.a * res.transform.e)
 
-    rows, cols = np.nonzero(mask)  # 2: 탄 곳 둘레만 잘라 계산
+    rows, cols = np.nonzero(mask)
     r0, r1 = max(rows.min() - 2, 0), min(rows.max() + 3, mask.shape[0])
     c0, c1 = max(cols.min() - 2, 0), min(cols.max() + 3, mask.shape[1])
     big = t_s + 10 * HOUR_S
     win = (slice(r0, r1), slice(c0, c1))
     z = np.where(np.isfinite(res.toa[win]), res.toa[win], big)
     z = np.where(res.start_mask[win], np.minimum(z, res.t_start_s), z)
-    z = np.where(mask[win], np.minimum(z, t_s), z)  # 메운 구멍은 안으로
-    z = np.pad(z, 1, constant_values=big)  # 가장자리에서 선이 닫히게
+    z = np.where(mask[win], np.minimum(z, t_s), z)
+    z = np.pad(z, 1, constant_values=big)
     tr = res.transform
-    off_r, off_c = r0 - 1 + 0.5, c0 - 1 + 0.5  # 패딩 1칸 · 칸 가운데
+    off_r, off_c = r0 - 1 + 0.5, c0 - 1 + 0.5
 
     def xy(p):
         return (tr.c + (p[1] + off_c) * tr.a, tr.f + (p[0] + off_r) * tr.e)
@@ -347,7 +290,7 @@ def smooth_range(res: RunResult, t_s: float, simplify_m: float = 3.0) -> BaseGeo
     shape_ = unary_union([Polygon(g.exterior) for g in getattr(faces, "geoms", [faces])])
     if shape_.is_empty:
         return polygonize(mask, tr)
-    if simplify_m:  # 3: 단순화를 먼저 해야 맞춘 면적이 그대로 남는다
+    if simplify_m:
         shape_ = shape_.simplify(simplify_m, preserve_topology=True)
     if shape_.area >= target:
         return shape_
@@ -361,9 +304,6 @@ def smooth_range(res: RunResult, t_s: float, simplify_m: float = 3.0) -> BaseGeo
     return shape_.buffer(hi, quad_segs=2)
 
 
-# calibration (매번 직전 구간)
-
-
 @dataclass
 class Calibration:
     adj: float
@@ -371,8 +311,8 @@ class Calibration:
     got_ha: float
     t_from_s: float
     t_to_s: float
-    tries: list[tuple[float, float]]  # (adj, area ha)
-    clipped: str | None = None  # "low" / "high" when the target was outside the search range
+    tries: list[tuple[float, float]]
+    clipped: str | None = None
 
 
 def calibrate(
@@ -388,12 +328,6 @@ def calibrate(
     max_iter: int = 14,
     target_ha: float | None = None,
 ) -> Calibration:
-    """One spread-rate multiplier so the run from `start` matches the next observed area.
-
-    Target = area of (start ∪ observed perimeter at t_to) — the perimeters are drawn by hand
-    and need not nest — or `target_ha` when given (e.g. growth-rate persistence for the first
-    report, where only the ignition point came before). Search = bisection on log(adj).
-    """
     if target_ha is None:
         target = unary_union([observed_to] if isinstance(start, Point) else [start, observed_to])
         target_ha = target.area / 10_000

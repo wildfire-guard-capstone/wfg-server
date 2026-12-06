@@ -1,5 +1,3 @@
-"""이벤트 로그: 추가만 한다. details에 개인정보 · 비밀번호 · 토큰을 넣지 않는다."""
-
 from datetime import datetime
 from typing import Any
 
@@ -30,10 +28,6 @@ def list_logs(
     after: tuple[datetime, int] | None,
     limit: int,
 ) -> list[EventLog]:
-    """최신순(시각 · id 내림차순), limit + 1개.
-
-    system_only = 산불과 상관없는 로그(인증 · 계정 · 자원 관리)만.
-    """
     q = select(EventLog).order_by(EventLog.created_at.desc(), EventLog.id.desc()).limit(limit + 1)
     if incident_id is not None:
         q = q.where(EventLog.incident_id == incident_id)

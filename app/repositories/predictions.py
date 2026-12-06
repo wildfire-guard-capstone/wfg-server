@@ -1,5 +1,3 @@
-"""예측 저장 · 읽기 — predictions 1행 + prediction_slices 8행."""
-
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -15,10 +13,7 @@ from app.db.models import EventLog, Prediction, PredictionSlice
 from app.db.models._types import SRID
 from app.predict.base import HOURS, PredictionResult
 
-# 앞 시간 범위가 다음 범위 밖으로 삐져나와도 되는 몫(래스터 → 폴리곤 경계 오차)
 NEST_TOLERANCE = 0.001
-# 시작이 점(발화점)일 때 P1 경계와 떨어져도 되는 거리(m). ELMFIRE 면은 칸(30 m) 경계를 10 m까지
-# 다듬어서(spread.perimeter_run.polygonize) 1 m로는 빡빡하다
 POINT_TOLERANCE_M = 10.0
 
 
@@ -29,7 +24,7 @@ class StoredPrediction:
     perimeter_id: int
     base_at: datetime
     weather: dict[str, Any]
-    slices: list[BaseGeometry]  # P1 ~ P8
+    slices: list[BaseGeometry]
 
 
 def to_multipolygon(geom: BaseGeometry) -> MultiPolygon:
@@ -42,7 +37,6 @@ def to_multipolygon(geom: BaseGeometry) -> MultiPolygon:
 
 
 def check_slices(start: BaseGeometry, slices: list[BaseGeometry]) -> list[MultiPolygon]:
-    """P1 ~ P8 검사: 8개 · 면 · 비어 있지 않음 · P0 ⊆ P1 ⊆ … ⊆ P8. 통과하면 MultiPolygon 목록."""
     if len(slices) != HOURS:
         raise ValueError(f"범위가 {len(slices)}개입니다(P1 ~ P{HOURS}, {HOURS}개 필요)")
     out = [to_multipolygon(g) for g in slices]
@@ -51,7 +45,7 @@ def check_slices(start: BaseGeometry, slices: list[BaseGeometry]) -> list[MultiP
             raise ValueError(f"P{i}가 비어 있습니다")
     prev: BaseGeometry = start
     for i, cur in enumerate(out, start=1):
-        if prev.area == 0:  # 시작이 점(발화점)이면 덮는지만 본다(다듬기 폭만큼 봐준다)
+        if prev.area == 0:
             ok = cur.buffer(POINT_TOLERANCE_M).covers(prev)
         else:
             ok = prev.difference(cur).area <= prev.area * NEST_TOLERANCE
@@ -71,7 +65,6 @@ def save_prediction(
     result: PredictionResult,
     requested_by: int,
 ) -> int:
-    """검사한 뒤 예측 1행 + 범위 8행을 넣고 예측 id를 돌려준다. 커밋은 부르는 쪽이 한다."""
     slices = check_slices(start, result.slices)
     prediction = Prediction(
         incident_id=incident_id,
@@ -113,7 +106,6 @@ def get_prediction(session: Session, prediction_id: int) -> StoredPrediction:
 
 
 def latest_prediction_id(session: Session, incident_id: int) -> int | None:
-    """현재 예측 = 그 산불에서 id가 가장 큰 행."""
     return session.scalar(
         select(Prediction.id)
         .where(Prediction.incident_id == incident_id)
@@ -123,7 +115,6 @@ def latest_prediction_id(session: Session, incident_id: int) -> int | None:
 
 
 def slice_rows(session: Session, prediction_id: int, hour: int | None = None) -> list[tuple]:
-    """(시간, 면적 ha, 4326 GeoJSON 문자열) — 시간 순. hour를 주면 그 시간만."""
     q = (
         "SELECT hour, ST_Area(geom) / 10000, ST_AsGeoJSON(ST_Transform(geom, 4326), 6)"
         " FROM prediction_slices WHERE prediction_id = :p"

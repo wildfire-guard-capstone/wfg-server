@@ -1,6 +1,3 @@
-# ruff: noqa: E501
-"""제안 소제목(BLUF 형식, C3 전용)."""
-
 import re
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
@@ -8,8 +5,8 @@ from typing import Any
 
 from agent import calc, judgment
 
-UNTITLED = "제안"  # 소제목이 없는 항목의 parts 키(화면에는 소제목 줄이 없음)
-REQUEST_ITEMS = ("S6", "E6")  # 요청 표가 있는 항목
+UNTITLED = "제안"
+REQUEST_ITEMS = ("S6", "E6")
 REQ_HEAD = ["관련 기관", "세부 대상(기관명)", "대상", "시각"]
 REQ_KEYS = ("group", "agency", "target", "when")
 
@@ -17,8 +14,8 @@ REQ_KEYS = ("group", "agency", "target", "when")
 @dataclass(frozen=True)
 class Spec:
     title: str
-    section: int | None  # 규칙 엔진 섹션 번호(「N. …」). None = 늘 있음
-    scope: str  # 다루는 것(범위만 — 조치 · 기관 · 기준을 넣지 않는다)
+    section: int | None
+    scope: str
 
 
 SPECS: dict[str, list[Spec]] = {
@@ -46,7 +43,6 @@ SPECS: dict[str, list[Spec]] = {
         Spec("진화인력 안전", None, "진화 인력이 처한 위험(확산 방향 · 바람)"),
         Spec("투입 관리", None, "투입 인력의 편성과 인솔"),
     ],
-    # 대피 카드도 소제목 구조로. 이름은 5시간 안 / 5 ~ 8시간(E3과 같음), E5는 엔진 주제 그대로
     "E1": [
         Spec("위험구역", 1, "위험구역(이미 닿음 · 5시간 안)으로 정할 마을"),
         Spec("잠재 위험구역", 2, "잠재 위험구역(5 ~ 8시간)으로 정할 마을"),
@@ -75,17 +71,14 @@ SPECS: dict[str, list[Spec]] = {
 class Part:
     title: str
     scope: str
-    detail: list[dict[str, Any]] = field(
-        default_factory=list
-    )  # 자세히 보기 블록(list · table, caption 가능)
-    query_words: list[str] = field(default_factory=list)  # 검색 질의에 더할 낱말(관련 기관 등)
+    detail: list[dict[str, Any]] = field(default_factory=list)
+    query_words: list[str] = field(default_factory=list)
 
     @property
     def untitled(self) -> bool:
         return self.title == UNTITLED
 
 
-# 규칙 엔진 섹션
 _NUM = re.compile(r"^\s*(\d+)\s*\.")
 
 
@@ -101,7 +94,6 @@ def section_numbers(item: dict[str, Any]) -> set[int]:
 
 
 def section_data(item: dict[str, Any], n: int | None = None) -> list[dict[str, Any]]:
-    """그 번호 섹션(None = 모든 섹션)의 목록 · 표(※ 안내 제외). 규칙 엔진 블록 꼴 그대로(writer만 뺌)."""
     out = []
     for s in item.get("sections", []):
         if n is not None and section_no(s.get("title", "")) != n:
@@ -113,7 +105,6 @@ def section_data(item: dict[str, Any], n: int | None = None) -> list[dict[str, A
 
 
 def notes_of(item: dict[str, Any]) -> list[dict[str, Any]]:
-    """규칙 엔진 ※ 안내(화면 「누락된 정보」로 간다)."""
     return [
         {k: v for k, v in b.items() if k != "writer"}
         for s in item.get("sections", [])
@@ -122,7 +113,6 @@ def notes_of(item: dict[str, Any]) -> list[dict[str, Any]]:
     ]
 
 
-# 요청 표(S6 · E6)
 def request_rows(item: dict[str, Any] | None) -> list[dict[str, Any]]:
     if not item:
         return []
@@ -150,7 +140,6 @@ def request_table(rows: list[dict[str, Any]], caption: str = "") -> list[dict[st
 
 
 def _agencies(rows: list[dict[str, Any]]) -> list[str]:
-    """검색 질의에 더할 짧은 기관 이름(띄어 쓴 마을 · 이장 목록과 긴 이름은 뺀다)."""
     out = []
     for r in rows:
         out.append(str(r.get("group") or ""))
@@ -162,7 +151,6 @@ def _agencies(rows: list[dict[str, Any]]) -> list[str]:
     return [w for w in dict.fromkeys(out) if w]
 
 
-# 판정 값으로 만드는 표
 def _hm(at: str) -> str:
     m = re.search(r"(\d{1,2}):(\d{2})", at or "")
     return f"{int(m.group(1)):02d}:{m.group(2)}" if m else ""
@@ -181,7 +169,6 @@ def _n(x: Any) -> str:
 
 
 def stage_table(item: dict[str, Any], common: dict[str, Any]) -> list[dict[str, Any]]:
-    """S1 대응단계: 판단 요소(면적 · 풍속 · 시설)의 지금 · 5시간 뒤 값과 그 값의 단계."""
     f = item.get("facts") or {}
     now, p5 = f.get("now") or {}, f.get("p5") or {}
     if not now:
@@ -214,7 +201,6 @@ def stage_table(item: dict[str, Any], common: dict[str, Any]) -> list[dict[str, 
 
 
 def commander_table(common: dict[str, Any]) -> list[dict[str, Any]]:
-    """S1 지휘권 인계: 지휘권자가 넘어가는 구간(steps). 넘어가지 않으면 없음."""
     steps = [s for s in (common.get("commander") or {}).get("steps") or [] if s.get("title")]
     if not steps:
         return []
@@ -223,7 +209,6 @@ def commander_table(common: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def deployed_table(item: dict[str, Any]) -> list[dict[str, Any]]:
-    """S3 진화자원 현황: 헬기 · 인력 · 장비 투입과 내역."""
     d = (item.get("facts") or {}).get("deployed") or {}
     rows = []
     for key, label, unit in (
@@ -256,7 +241,6 @@ def _air(s: dict[str, Any]) -> str:
 
 
 def mobilization_table(item: dict[str, Any], common: dict[str, Any]) -> list[dict[str, Any]]:
-    """S3 동원 범위: 지금 · 5시간 뒤 동원 범위(지상 · 공중)와 지금 부를 수 있는 기지."""
     f = item.get("facts") or {}
     scope = f.get("scope") or {}
     now, p5 = scope.get("now") or {}, scope.get("p5") or {}
@@ -291,7 +275,6 @@ def mobilization_table(item: dict[str, Any], common: dict[str, Any]) -> list[dic
 
 
 def wind_table(item: dict[str, Any]) -> list[dict[str, Any]]:
-    """S4 시간대 전략: 시각별 풍향 · 풍속(+ 일몰)."""
     f = item.get("facts") or {}
     rows = [
         [str(w.get("at") or ""), str(w.get("dir") or ""), f"{w.get('ms')} m/s"]
@@ -310,7 +293,6 @@ def wind_table(item: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def crew_table(item: dict[str, Any]) -> list[dict[str, Any]]:
-    """S5 투입 관리: 인력 구분별 인원과 인솔 기관."""
     f = item.get("facts") or {}
     rows = [[str(b["label"]), f"{_n(b['n'])}명"] for b in f.get("crew_by") or [] if b.get("n")]
     if not rows:
@@ -324,7 +306,6 @@ def crew_table(item: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def alert_log(item: dict[str, Any]) -> list[dict[str, Any]]:
-    """E5 문자 이력."""
     log = (item.get("facts") or {}).get("alert_log") or []
     rows = [
         {"text": f"{a.get('village', '')} {a.get('at', '')} {a.get('kind', '')}".strip()}
@@ -333,7 +314,6 @@ def alert_log(item: dict[str, Any]) -> list[dict[str, Any]]:
     return [{"type": "list", "caption": "문자 이력", "rows": rows}] if rows else []
 
 
-# 항목 → 소제목
 def _detail(
     iid: str,
     title: str,
@@ -377,12 +357,10 @@ def _detail(
     if iid == "E5":
         return section_data(item, 1) + alert_log(item) if title == "재난문자·방송" else []
     n = {"위험구역": 1, "잠재 위험구역": 2, "즉시 대피": 1, "사전대피": 2}.get(title)
-    return section_data(item, n)  # E1 · E2
+    return section_data(item, n)
 
 
 def _query_words(iid: str, title: str, by_id: dict[str, dict[str, Any]]) -> list[str]:
-    """검색 질의에 더할 낱말: 이 소제목과 이어진 요청 표 행의 구분 · 기관(예: 송전선 · 한국전력공사를 넣어야
-    송전시설 조항이 상위에 든다)."""
     rows: list[dict[str, Any]] = []
     if iid in REQUEST_ITEMS:
         rows = request_rows(by_id.get(iid))
@@ -398,7 +376,6 @@ def _query_words(iid: str, title: str, by_id: dict[str, dict[str, Any]]) -> list
 def parts_of(
     item: dict[str, Any], by_id: dict[str, dict[str, Any]], common: dict[str, Any], scope: str = ""
 ) -> list[Part]:
-    """이 항목에서 LLM에 줄 소제목(코드가 먼저 뺀 것은 없음). scope = 소제목 없는 항목의 「다루는 것」."""
     iid = item["id"]
     specs = SPECS.get(iid)
     if not specs:
@@ -414,7 +391,7 @@ def parts_of(
     out = []
     for sp in specs:
         if sp.section is not None and have and sp.section not in have:
-            continue  # 규칙 엔진이 이 섹션을 만들지 않음 = 대상 없음
+            continue
         out.append(
             Part(
                 sp.title,
@@ -427,9 +404,6 @@ def parts_of(
 
 
 def related_lines(iid: str, by_id: dict[str, dict[str, Any]]) -> list[str]:
-    """[관련 항목의 일]: 요청 표 「항목」 칸으로 이어진 일.
-    - 보통 항목: S6 · E6 표에서 이 항목 행 → 「S6 유관기관 동원·협조 요청: 한국전력공사 — 154 kV 송전선 …, 5시간 안」
-    - S6 · E6: 표의 행이 어느 항목의 대상인지 → 「S2 진화 우선지역·보호대상·시설 보호: 한국전력공사 — …」"""
     out = []
 
     def name(x: str) -> str:
@@ -450,8 +424,6 @@ _CODE = re.compile(r"(?<![A-Za-z0-9])([SE][1-6])(?![0-9])")
 
 
 def codes_of(item: dict[str, Any], related: list[str]) -> set[str]:
-    """문장에 쓸 수 있는 다른 항목 번호: [관련 항목의 일] 줄 머리의 번호 + 판정 한 줄(「단계 발령 협의(산림청장)는 S1」) +
-    규칙 엔진 action의 see(S2 · S3 → S6, E3 · E4 · E5 → E6). 자기 번호는 뺀다."""
     out = {m.group(1) for ln in related if (m := re.match(r"^-\s*([SE][1-6])\b", ln))}
     out |= set(_CODE.findall(str(item.get("finding") or "")))
     out |= {
@@ -465,7 +437,6 @@ def codes_of(item: dict[str, Any], related: list[str]) -> set[str]:
 
 
 def detail_lines(block: dict[str, Any]) -> list[str]:
-    """자세히 보기 블록 → LLM이 읽을 글줄."""
     lines = judgment.block_lines(block)
     if block.get("caption"):
         lines = [f"({block['caption']})"] + lines

@@ -1,11 +1,3 @@
-"""예측 제공자 — 갈아 끼우는 자리.
-
-새 예측 방법은 이 폴더에 파일 하나를 만들고(base.Predictor 약속을 지킴)
-아래 PREDICTORS에 이름을 더한다.
-지금: file(P1 ~ P8 GeoJSON) ·
-elmfire(요청 때 만든 기상 입력으로 ELMFIRE 실행 — 출처 stations · deck).
-"""
-
 from pathlib import Path
 from typing import Any
 
@@ -14,12 +6,11 @@ from app.predict.file import FilePredictor
 
 PREDICTORS = {
     "file": FilePredictor,
-    "elmfire": None,  # 쓸 때 불러온다(ELMFIRE 실행 파일은 API 이미지에 없음)
+    "elmfire": None,
 }
 
 
 def get_predictor(name: str, **options: Any) -> Predictor:
-    """이름으로 예측 제공자를 만든다. options는 그 예측의 설정(file이면 path 등)."""
     if name not in PREDICTORS:
         raise ValueError(f"모르는 예측: {name} (가능: {', '.join(PREDICTORS)})")
     if name == "file":

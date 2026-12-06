@@ -1,9 +1,3 @@
-"""바깥 서비스 두 개: 근거 검색 서버(rag-pipeline serve_evidence.py)와
-LLM(vLLM OpenAI 호환, EXAONE).
-
-둘 다 HTTP로 부르며 표준 라이브러리(urllib)만 쓴다.
-"""
-
 import json
 import time
 import urllib.request
@@ -43,7 +37,7 @@ class LLM:
     url: str = "http://127.0.0.1:8001"
     model: str = "exaone-4.5-33b-awq"
     timeout: float = 900
-    calls: list[dict] = field(default_factory=list)  # 호출 기록(토큰 · 시간)
+    calls: list[dict] = field(default_factory=list)
 
     def chat(
         self,
@@ -54,12 +48,6 @@ class LLM:
         max_tokens: int = 2048,
         tag: str = "",
     ) -> str:
-        """한 번 부르고 답 글을 돌려준다. schema가 있으면 JSON 형식으로 묶는다
-        (추론 모드에서는 묶지 않음).
-
-        EXAONE 4.5: 추론 모드는 chat_template_kwargs.enable_thinking(4.5는 기본이 켜짐이라
-        매번 넘긴다), 답에는 추론 글 … </think>가 앞에 붙는다(vLLM reasoning parser 안 씀).
-        """
         body: dict[str, Any] = {
             "model": self.model,
             "messages": messages,

@@ -1,14 +1,3 @@
-"""파일 예측: P1 ~ P8을 담은 GeoJSON 파일을 그대로 예측 결과로 쓴다.
-
-다른 곳에서 계산한 범위(클라우드에서 돌린 ELMFIRE, 다른 모델, 손으로 그린 범위 …)를
-코드 수정 없이 넣어 제안을 만들 때 쓴다.
-
-파일 모양: FeatureCollection, 피처마다 properties.hour = 1 ~ 8, geometry = Polygon · MultiPolygon.
-좌표계는 GeoJSON 기본인 WGS84(EPSG:4326). 5179로 저장된 파일이면 crs=5179.
-기상: weather 파일(predictions.weather 모양 JSON)이 있으면 그것(범위를 만들 때 쓴 기상),
-없으면 서버가 받은 기상, 그것도 없으면 고정값.
-"""
-
 import json
 from dataclasses import dataclass
 from pathlib import Path
@@ -42,8 +31,7 @@ class FilePredictor:
         if self.crs != 5179:
             to_5179 = Transformer.from_crs(self.crs, 5179, always_xy=True).transform
             slices = [transform(to_5179, g) for g in slices]
-        # ELMFIRE 결과를 이 파일로 넣을 때는 그때 쓴 기상 JSON을 weather_path로 같이 준다
-        if self.weather_path:  # 그 범위를 만들 때 쓴 기상(받은 기상보다 우선 — 실제로 쓴 값)
+        if self.weather_path:
             weather = json.loads(Path(self.weather_path).read_text(encoding="utf-8"))
         else:
             weather = request.weather or fixed_weather(

@@ -1,12 +1,3 @@
-"""진화자원 · 기지 관리(전산 관리자): 등록 · 수정 · 삭제.
-
-검사 → 바꾸기만 한다. 커밋 · 이벤트 로그는 라우터가 한다.
-- 자원: 이름 유일, 기지가 있어야 하고, 투입(DEPLOYED)이면 진행 중인 산불에 연결해야 한다
-  (DB 제약 deployed_has_incident). 다른 상태로 바꾸면 연결은 풀린다
-- 기지: 이름 유일, 관할은 시도 · 시군구만, 위치는 모를 수 있다(null).
-  자원이 남아 있거나 지난 제안서가 가리키는 기지는 지우지 않는다
-"""
-
 from typing import Any
 
 from geoalchemy2.shape import from_shape
@@ -26,9 +17,6 @@ def _invalid(field: str, reason: str) -> ApiError:
     )
 
 
-# 자원
-
-
 def get_resource(session: Session, resource_id: int) -> Resource:
     resource = session.get(Resource, resource_id)
     if resource is None:
@@ -37,7 +25,6 @@ def get_resource(session: Session, resource_id: int) -> Resource:
 
 
 def check_attrs(attrs: dict[str, Any]) -> None:
-    """capacity_l(담수량 · 물탱크 용량)은 있으면 0 이상 숫자."""
     value = attrs.get("capacity_l")
     if "capacity_l" not in attrs:
         return
@@ -64,7 +51,6 @@ def _check_resource_name(session: Session, name: str, except_id: int | None = No
 
 
 def _check_deployment(session: Session, status: ResourceStatus, incident_id: int | None) -> None:
-    """투입이면 진행 중인 산불이 꼭 있어야 하고, 아니면 산불을 달 수 없다."""
     field = "deployed_incident_id"
     if status is not ResourceStatus.DEPLOYED:
         if incident_id is not None:
@@ -78,7 +64,6 @@ def _check_deployment(session: Session, status: ResourceStatus, incident_id: int
 
 
 def create_resource(session: Session, values: dict[str, Any]) -> Resource:
-    """values: kind · name · base_id · status(enum) · attrs · deployed_incident_id."""
     _check_base(session, values["base_id"])
     _check_resource_name(session, values["name"])
     check_attrs(values["attrs"])
@@ -90,7 +75,6 @@ def create_resource(session: Session, values: dict[str, Any]) -> Resource:
 
 
 def update_resource(session: Session, resource: Resource, changes: dict[str, Any]) -> list[str]:
-    """보낸 값만 바꾸고 실제로 바뀐 필드 이름을 돌려준다. attrs는 통째로 바꾼다."""
     changes = dict(changes)
     if "base_id" in changes and changes["base_id"] != resource.base_id:
         _check_base(session, changes["base_id"])
@@ -105,7 +89,7 @@ def update_resource(session: Session, resource: Resource, changes: dict[str, Any
             _check_deployment(session, status, incident_id)
     else:
         _check_deployment(session, status, changes.get("deployed_incident_id"))
-        changes["deployed_incident_id"] = None  # 투입이 아니면 연결을 푼다
+        changes["deployed_incident_id"] = None
     changed = [k for k, v in changes.items() if getattr(resource, k) != v]
     for k in changed:
         setattr(resource, k, changes[k])
@@ -114,12 +98,8 @@ def update_resource(session: Session, resource: Resource, changes: dict[str, Any
 
 
 def delete_resource(session: Session, resource: Resource) -> None:
-    """행을 실제로 지운다(계정 회수와 다름)."""
     session.delete(resource)
     session.flush()
-
-
-# 기지
 
 
 def get_base(session: Session, base_id: int) -> ResourceBase:
@@ -138,7 +118,6 @@ def _check_base_name(session: Session, name: str, except_id: int | None = None) 
 
 
 def check_coverage(session: Session, area_ids: list[int]) -> list[int]:
-    """관할 = 시도 · 시군구 행만. 중복을 빼고 보낸 순서대로 돌려준다."""
     ids = list(dict.fromkeys(area_ids))
     if not ids:
         return ids
@@ -188,7 +167,6 @@ def create_base(
 
 
 def update_base(session: Session, base: ResourceBase, changes: dict[str, Any]) -> list[str]:
-    """보낸 값만 바꾼다. changes의 위치는 "point"(5179 도형 또는 None), 관할은 통째로 바꾼다."""
     changed = []
     if "name" in changes and changes["name"] != base.name:
         _check_base_name(session, changes["name"], base.id)
@@ -210,7 +188,6 @@ def update_base(session: Session, base: ResourceBase, changes: dict[str, Any]) -
 
 
 def delete_base(session: Session, base: ResourceBase) -> None:
-    """자원이 남아 있거나 지난 제안서가 가리키면 지우지 않는다. 자원을 따라 지우지 않는다."""
     count = session.scalar(
         select(func.count()).select_from(Resource).where(Resource.base_id == base.id)
     )

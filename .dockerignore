@@ -1,4 +1,3 @@
-# Secrets, local data and outputs
 .env
 .env.*
 !.env.example

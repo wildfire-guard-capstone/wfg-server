@@ -1,15 +1,12 @@
-# ruff: noqa: E501  (지시문은 문장 단위로 둔다)
-"""LLM 입력: 호출 1회 = 항목 하나 = 공통 지시문 + 조건별 입력 구획."""
-
+# ruff: noqa: E501
 import json
 from typing import Any
 
 CATEGORIES = ["즉시", "대기", "협의", "요청"]
-MAX_PROPOSALS = 10  # 개수 제한이 아니라 폭주 막는 상한(지시문은 개수를 정하지 않음)
+MAX_PROPOSALS = 10
 MAX_EVIDENCE = 4
 CONDITIONS = ("C1", "C2", "C3")
 
-# 근거 규칙: 세 조건 지시문에서 다른 것은 이 한 줄뿐이다
 EVIDENCE_RULE = {
     "C1": "무엇을 할지는 산불 대응에 관한 지식으로 정합니다(근거 문서는 주지 않습니다).",
     "C2": "조치와 기준은 [근거 발췌]에 적힌 것만 쓰고, 기관은 발췌나 입력 자료에 있는 것만 씁니다. 제안마다 그 발췌 ID(evidence)와 조치를 적은 원문 구절(quote)을 답니다.",
@@ -57,20 +54,17 @@ SYSTEM_TEMPLATE = """당신은 산불 통합지휘권자(읽는 사람)에게 �
 
 
 def system(condition: str = "C3") -> str:
-    """조건별 지시문: 근거 규칙 한 줄(6번)만 다르다."""
     if condition not in CONDITIONS:
         raise ValueError(f"condition은 {CONDITIONS} 가운데 하나: {condition}")
     return SYSTEM_TEMPLATE.replace(RULE_MARK, EVIDENCE_RULE[condition])
 
 
-SYSTEM = system("C3")  # 제품(C3) 지시문
+SYSTEM = system("C3")
 
 FACT_STEPS = ("situation", "status", "judgment")
-ORDER = "상황 → 상태 → 판단 → 제안"  # json_schema 첫 칸(고정값)
+ORDER = "상황 → 상태 → 판단 → 제안"
 STEP_NAMES = {"situation": "상황", "status": "상태", "judgment": "판단", "proposals": "제안"}
 
-# 항목 범위(보고서 틀): 이 항목이 다루는 것(검색 질의로도 쓴다)과 지킬 것. 할 일 · 매뉴얼 기준 · 담당을 넣지 않는다.
-# 「지킬 것」은 항목 범위(다른 항목이 다룸)와 보고서 꼴만 둔다. 자료가 없어 정할 수 없는 것은 MISSING_DATA로 옮겼다.
 ITEM_SCOPE = {
     "S1": (
         "산불 대응 단계와 통합지휘권자",
@@ -95,7 +89,6 @@ ITEM_SCOPE = {
     "E6": ("유관기관 협조 요청", ""),
 }
 
-# 없는 자료(세 조건 공통 구획): 입력에 없어 정할 수 없는 것. 매뉴얼 내용이 아니라 자료의 빈칸이다.
 MISSING_DATA = (
     "군사시설 위치",
     "중요 산림자원 위치",
@@ -115,7 +108,6 @@ def scope_of(item_id: str) -> str:
 
 
 def scope_text(item_id: str) -> str:
-    """항목 범위 + 지킬 것."""
     return " ".join(x for x in ITEM_SCOPE.get(item_id, ("", "")) if x)
 
 
@@ -123,7 +115,6 @@ def evidence_text(chunks: list[dict[str, Any]]) -> str:
     parts = []
     for c in chunks:
         where = f"{c.get('doc_name', '')} {c.get('section') or ''}".strip()
-        # 소제목별 검색: 어느 소제목 질의로 찾았는지 붙인다(「검색: 시설 보호」)
         origin = f"검색: {c['part']}" if c.get("part") else c.get("origin", "")
         parts.append(f"■ {c['chunk_id']} ({c.get('label', '')} · {where} · {origin})\n{c['text']}")
     return "\n\n".join(parts)
@@ -133,7 +124,6 @@ UPPER = ("도지사", "특별시장", "광역시장", "특별자치", "산림청
 
 
 def head_of(sigungu: str) -> str:
-    """의성군 → 의성군수, ○○구 → ○○구청장, ○○시 → ○○시장."""
     if sigungu.endswith("군"):
         return sigungu + "수"
     if sigungu.endswith("구"):
@@ -142,7 +132,6 @@ def head_of(sigungu: str) -> str:
 
 
 def basic_info(common: dict) -> str:
-    """산불 기본 정보(세 조건 공통): 이름 · 위치 · 발화 시각 · 지금 시각. 단계 · 지휘권자는 판정이라 C3 구획으로."""
     inc = common.get("incident") or {}
     prop = common.get("proposal") or {}
     now = str(prop.get("base_at") or "")
@@ -159,7 +148,6 @@ def basic_info(common: dict) -> str:
 
 
 def common_parts(common: dict, raw_table: str = "", condition: str = "C3") -> list[str]:
-    """제안서 한 번에 모든 항목이 같은 앞부분(접두 캐시): 읽는 사람 → 산불 기본 정보 → 없는 자료 → (C1 · C2) 원자료 표."""
     parts = [
         "[읽는 사람]\n" + str(common.get("reader", "")),
         "[산불 기본 정보]\n" + basic_info(common),
@@ -189,8 +177,6 @@ def rule_parts(
     kinds: list[str] | None = None,
     product: bool = False,
 ) -> list[str]:
-    """C3 규칙층 구획: 판정 · 판정 값 문장 · 판단 계산 값 · 판정 자료.
-    product = 소제목 형식: 「판단」 문단을 「파악」으로 부르고, 판정 자료는 소제목별 [자세히 보기 자료]로 따로 넣는다."""
     if product:
         out = rule_parts(
             common, judgment | {"data": []}, situation_line, value_sentences, calc, kinds
@@ -206,8 +192,6 @@ def rule_parts(
         head.append(f"지금 단계(판정 기준): {common['current_stage']}")
     cm = common.get("commander") or {}
     if cm.get("now"):
-        # 올라가는 구간(steps: 지휘권자 · 시각 · 이유)을 함께 — 「지금 → 다음」만 주면 S1 밖 항목이
-        # 시각 없이 「5시간 뒤 이관」으로 쓴다
         steps = [
             f"{s.get('title', '')}({s.get('at', '')}"
             + (f", {s['why']}" if s.get("why") else "")
@@ -262,9 +246,6 @@ def messages(
     raw_table: str = "",
     kinds: list[str] | None = None,
 ) -> list[dict[str, str]]:
-    """조건별 사용자 입력.
-    value_sentences = 판정 값 문장(situate.py), calc = 판단 계산 값(calc.py), kinds = 판정된 대상 종류 — 모두 C3만.
-    raw_table = 원자료 표 글(C1 · C2만)."""
     sys_text = system(condition)
     iid = judgment["id"]
     scope, rule = ITEM_SCOPE.get(iid, ("", ""))
@@ -290,7 +271,6 @@ def messages(
 
 
 def schema(evidence_ids: list[str], with_evidence: bool = True) -> dict[str, Any]:
-    """제안 목록 json_schema: 제안 1 ~ MAX_PROPOSALS개(주제로 묶지 않음, 지시문은 개수를 정하지 않음). with_evidence = False(C1)면 evidence · quote 칸이 없다."""
     item_props: dict[str, Any] = {
         "category": {"type": "string", "enum": CATEGORIES},
         "text": {"type": "string"},
@@ -310,9 +290,7 @@ def schema(evidence_ids: list[str], with_evidence: bool = True) -> dict[str, Any
     return {
         "type": "object",
         "properties": {
-            # 첫 칸은 고정값: 자유 글이 첫 칸이면 EXAONE이 첫 글자로 「고」 · 줄바꿈을 내고 그 뒤를 지어낸다
             "order": {"type": "string", "enum": [ORDER]},
-            # 상황 → 상태 → 판단을 먼저 쓰게 한다(제안이 판단을 보고 나오게)
             "situation": {"type": "string"},
             "status": {"type": "string"},
             "judgment": {"type": "string"},
@@ -334,8 +312,6 @@ def schema(evidence_ids: list[str], with_evidence: bool = True) -> dict[str, Any
 def retry_message(
     errors: list[str], proposals: list[dict[str, Any]], condition: str = "C3"
 ) -> dict[str, str]:
-    """다시 쓰기 지시(세 조건 같은 글, C1만 근거 발췌 구절을 뺀다).
-    걸린 것만 고치고 나머지는 그대로 두게 한다."""
     shown = "\n".join(f"- 제안 {i + 1}: {p.get('text')}" for i, p in enumerate(proposals))
     tail = (
         "입력에 없는 숫자 · 시각은 그 값(과 그 값에 붙은 말)만 빼거나 입력의 값으로 바꾸십시오.\n"
@@ -353,16 +329,9 @@ def retry_message(
     }
 
 
-# 소제목 형식(BLUF)
-# 제품만(C1 · C2는 위 지시문 그대로). 소제목 · 자세히 보기는
-# LLM의 True/False, 소제목 숨김은 코드 먼저(agent/parts.py), 판단 근거 문장의 출처는 제안과 같은 검사,
-# 「판정 값: 」 「기준: 」 이름표는 LLM이 쓰고 화면에 낼 때만 지운다, 요청은 원래 항목 · S6 · E6 모두 제안 가능,
-# 다른 항목은 링크가 아니라 문장 속 「(S6)」로 말한다. 생성 순서 = 상황 → 상태 → 파악 → 소제목마다
-# 판단 근거 → 핵심 판단 근거 → 제안. 화면 순서는 BLUF(제안 먼저).
-
-ORDER_PARTS = "상황 → 상태 → 파악 → 소제목"  # json_schema 첫 칸(고정값)
-LABEL_VALUE = "판정 값:"  # 판단 근거 첫 문장 이름표(화면에서 지움)
-LABEL_RULE = "기준:"  # 판단 근거의 근거 발췌 문장 이름표(화면에서 지움)
+ORDER_PARTS = "상황 → 상태 → 파악 → 소제목"
+LABEL_VALUE = "판정 값:"
+LABEL_RULE = "기준:"
 
 PRODUCT_SYSTEM = """당신은 산불 통합지휘권자(읽는 사람)에게 올릴 대응 제안서의 한 항목을 쓰는 보조자입니다.
 입력의 구획에 적힌 자료로 씁니다.
@@ -420,7 +389,6 @@ E. show_detail(입력에 [자세히 보기 자료 — 그 소제목]이 있는 �
 
 
 def product_system() -> str:
-    """제품(C3) 소제목 형식 지시문."""
     return PRODUCT_SYSTEM.replace(RULE_MARK, EVIDENCE_RULE["C3"])
 
 
@@ -428,7 +396,6 @@ LAST_PARTS = "위 자료로 상황 · 상태 · 파악을 쓰고, [소제목]마
 
 
 def parts_block(parts: list[Any]) -> str:
-    """[소제목] 구획. parts = agent.parts.Part 목록(title · scope · untitled)."""
     if len(parts) == 1 and parts[0].untitled:
         return f"[소제목]\n이 항목은 소제목이 없습니다. parts에 「{parts[0].title}」 하나만 씁니다."
     return "[소제목 — parts에 이 순서로 씁니다]\n" + "\n".join(
@@ -437,7 +404,6 @@ def parts_block(parts: list[Any]) -> str:
 
 
 def detail_parts(parts: list[Any], lines_of: Any) -> list[str]:
-    """소제목별 [자세히 보기 자료] 구획(자료가 있는 소제목만). lines_of = 블록 → 글줄(agent.parts.detail_lines)."""
     out = []
     for p in parts:
         if not p.detail:
@@ -465,7 +431,6 @@ def messages_parts(
     calc: list[str] | None = None,
     kinds: list[str] | None = None,
 ) -> list[dict[str, str]]:
-    """제품(C3) 소제목 형식 사용자 입력. 앞부분(지시문 → 읽는 사람 → 산불 기본 정보 → 없는 자료)은 기본 형식과 같아 접두 캐시를 공유한다."""
     iid = judgment["id"]
     scope, rule = ITEM_SCOPE.get(iid, ("", ""))
     head = f"이번 항목: {iid} {judgment.get('name', '')}"
@@ -484,7 +449,6 @@ def messages_parts(
             "[관련 항목의 일 — 다른 항목에서도 다루는 일입니다. 이 항목의 할 일과 함께 할 일이면 문장 속에 「(S6)」처럼 그 항목 번호를 붙여 말합니다]\n"
             + "\n".join(related)
         )
-    # E2 · E4가 E6 대신 「(S6)」을 씀 → 쓸 수 있는 번호를 적어 준다(검사도 이 번호만 받음)
     out.append(
         "[쓸 수 있는 다른 항목 번호] "
         + (" · ".join(codes) if codes else "없음 — 이 항목에서는 다른 항목 번호를 쓰지 않습니다")
@@ -502,9 +466,6 @@ def messages_parts(
 
 
 def parts_schema(parts: list[Any], evidence_ids: list[str]) -> dict[str, Any]:
-    """소제목 형식 json_schema. parts = 이름을 키로 한 객체(순서 · 이름 고정), 소제목 칸 순서 = 생성 순서
-    (show → basis → reason → proposals → show_detail). show는 소제목이 둘 이상일 때만, show_detail은 자세히 보기
-    자료가 있는 소제목만 둔다."""
     ids = list(evidence_ids) or ["(없음)"]
     ev_any = {"type": "array", "maxItems": MAX_EVIDENCE, "items": {"type": "string", "enum": ids}}
     ev_one = ev_any | {"minItems": 1}
@@ -564,7 +525,6 @@ def parts_schema(parts: list[Any], evidence_ids: list[str]) -> dict[str, Any]:
 
 
 def parts_retry_message(errors: list[str], shown: list[str]) -> dict[str, str]:
-    """소제목 형식 다시 쓰기 지시. errors = 「「시설 보호」 제안 2: …」처럼 소제목 이름을 붙인 문제, shown = 같은 꼴의 직전 제안."""
     return {
         "role": "user",
         "content": "검사에서 아래 문제가 나왔습니다. 같은 JSON 형식으로 상황 · 상태 · 파악과 소제목을 모두 다시 쓰되, 아래에 적힌 값 · 낱말 · 문장만 고치십시오. "

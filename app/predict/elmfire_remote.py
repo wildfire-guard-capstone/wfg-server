@@ -1,14 +1,3 @@
-"""ELMFIRE를 worker 컨테이너에서 돌리는 예측 — PREDICTOR=elmfire + ELMFIRE_WORKER_URL.
-
-API는 예측 요청 때 기상 입력을 만들고(못 만들면 503), 작업에서 이 예측이 화선 · 기상 입력을
-worker(/run)로 보낸다. worker가 ELMFIRE를 돌려 P1 ~ P8을 돌려준다(app.predict.worker_server).
-결과 기상 = 입력의 발화점 칸 9시간(API가 이미 갖고 있다).
-spread · rasterio · ELMFIRE를 부르지 않는다 — API 이미지에서 돈다.
-
-오류: worker 422(입력 · 화선 문제) → ValueError(작업 실패 PREDICTION_INVALID),
-     시간 초과 · ELMFIRE 실패 · 연결 실패 → RuntimeError(작업 실패 INTERNAL_ERROR).
-"""
-
 import json
 import urllib.error
 import urllib.request
@@ -27,8 +16,8 @@ def _message(e: urllib.error.HTTPError) -> str:
 
 @dataclass(frozen=True)
 class ElmfireWorker:
-    url: str  # 워커 주소(같은 Docker 네트워크의 서비스 이름과 포트)
-    timeout_s: float = 900.0  # 앞 실행을 기다리는 시간까지(ELMFIRE 1회 약 20초 · 상한 5분)
+    url: str
+    timeout_s: float = 900.0
     name: str = "elmfire"
 
     def predict(self, request: PredictionRequest) -> PredictionResult:

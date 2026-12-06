@@ -1,6 +1,3 @@
-# ruff: noqa: E501
-"""AI 질의응답 · 상황 정정 읽기 · 쓰기(qa_messages · situation_corrections)."""
-
 from typing import Any
 
 from sqlalchemy import select, text
@@ -39,7 +36,6 @@ def add_qa(
 def list_qa(
     session: Session, incident_id: int, *, before_id: int | None, limit: int
 ) -> list[QaMessage]:
-    """id 내림차순, limit + 1개."""
     q = (
         select(QaMessage)
         .where(QaMessage.incident_id == incident_id)
@@ -70,7 +66,6 @@ def add_correction(
 def list_corrections(
     session: Session, incident_id: int, *, before_id: int | None, limit: int
 ) -> list[SituationCorrection]:
-    """id 내림차순, limit + 1개."""
     q = (
         select(SituationCorrection)
         .where(SituationCorrection.incident_id == incident_id)
@@ -82,8 +77,6 @@ def list_corrections(
     return list(session.scalars(q))
 
 
-# 투입 칸 ↔ 자원 테이블(resources.kind · resource_bases.org_type). 군 · 경찰 · 미상 · 기타 · 인력은 자원
-# 테이블에 없어 상한을 두지 않는다(상한은 자원 테이블 기준)
 CAPACITY_SLOTS = {
     "helicopter.forest": ("HELICOPTER", ("forest",)),
     "helicopter.local": ("HELICOPTER", ("local_lease", "local")),
@@ -94,11 +87,6 @@ CAPACITY_SLOTS = {
 
 
 def capacity(session: Session, incident_id: int) -> dict[str, int]:
-    """투입 칸별 상한 = 자원 관리자가 올린 자원 중 대기 + 이 산불에 이미 투입된 대수.
-
-    정비 중 · 다른 산불에 투입된 것은 빼고, 그 칸의 자원이 하나도 등록되지 않았으면 상한을 두지 않는다
-    (자원 자료가 없는 DB에서 모든 정정을 막지 않게).
-    """
     rows = session.execute(
         text(
             "SELECT r.kind::text, b.org_type, count(*),"
@@ -116,7 +104,6 @@ def capacity(session: Session, incident_id: int) -> dict[str, int]:
 
 
 def village_directory(session: Session, sigungu_id: int | None) -> list[dict[str, Any]]:
-    """정정 대상 마을: 산불 시군구 + 인접 시군구의 리(id · 이름 · 읍면 · 시군구). 산불 시군구가 먼저."""
     if sigungu_id is None:
         return []
     rows = session.execute(

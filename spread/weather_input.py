@@ -1,5 +1,3 @@
-"""서버 기상(predictions.weather 모양) → ELMFIRE 기상 입력(시간마다 한 장)."""
-
 from dataclasses import dataclass
 from datetime import datetime
 from math import exp
@@ -9,14 +7,13 @@ import numpy as np
 
 from spread.units import MPH_PER_MS
 
-LAGS_H = {"m1": 1.0, "m10": 10.0, "m100": 100.0}  # 고사연료 시간지연 연료(1 · 10 · 100시간)
-RAIN_MM = 0.5  # 이 이상 비가 오면 그 시간 평형수분 = 상한(젖은 연료)
-EMC_MIN, EMC_MAX = 1.0, 35.0  # 평형수분 범위(%)
-M_MIN, M_MAX = 2.0, 35.0  # 연료수분 범위(%)
+LAGS_H = {"m1": 1.0, "m10": 10.0, "m100": 100.0}
+RAIN_MM = 0.5
+EMC_MIN, EMC_MAX = 1.0, 35.0
+M_MIN, M_MAX = 2.0, 35.0
 
 
 def emc_percent(temp_c: float, rh: float) -> float:
-    """평형수분(%) — Simard(1968), 미국 NFDRS의 식. 기온은 ℉로 바꿔 넣는다."""
     tf = temp_c * 9 / 5 + 32
     if rh < 10:
         e = 0.03229 + 0.281073 * rh - 0.000578 * rh * tf
@@ -30,10 +27,6 @@ def emc_percent(temp_c: float, rh: float) -> float:
 def dead_fuel_moisture(
     hours: list[dict[str, Any]], init: dict[str, float] | None = None
 ) -> dict[str, list[float]]:
-    """시간마다 m1 · m10 · m100(%). m(i) = E(i) + (m(i−1) − E(i)) · exp(−1/τ).
-
-    init = 0시 값(없으면 0시 평형수분 — 앞선 기상 기록이 없을 때의 가정).
-    """
     emc = [
         EMC_MAX if h["precip"] >= RAIN_MM else emc_percent(h["temp"], h["humidity"]) for h in hours
     ]
@@ -49,12 +42,7 @@ def dead_fuel_moisture(
 
 @dataclass(frozen=True)
 class ElmfireWeather:
-    """ELMFIRE 기상 밴드(밴드 1 = t0).
-
-    값은 시간마다 하나 — 기준점 한 곳의 기상을 영역 전체에 쓴다.
-    """
-
-    t0: datetime  # 밴드 1의 시각(= 기상 0시)
+    t0: datetime
     ws_mph: list[float]
     wd_deg: list[float]
     m1: list[float]
@@ -72,7 +60,6 @@ class ElmfireWeather:
         }
 
     def grids(self, shape: tuple[int, int]) -> dict[str, np.ndarray]:
-        """이름 → (밴드, 행, 열) float32. 영역 안은 시간마다 같은 값."""
         return {
             k: np.broadcast_to(np.asarray(v, "float32")[:, None, None], (len(v), *shape)).copy()
             for k, v in self.bands.items()
@@ -82,12 +69,11 @@ class ElmfireWeather:
 def to_elmfire(
     weather: dict[str, Any], wind_mult: float = 1.0, init: dict[str, float] | None = None
 ) -> ElmfireWeather:
-    """서버 기상(hours 9개, check_weather를 통과한 모양) → ELMFIRE 기상 밴드."""
     hours = weather["hours"]
     if not hours:
         raise ValueError("기상 hours가 비었습니다")
     t0 = datetime.fromisoformat(hours[0]["at"])
-    for i, h in enumerate(hours):  # 1시간 간격이어야 밴드 i = i시간 뒤
+    for i, h in enumerate(hours):
         if (datetime.fromisoformat(h["at"]) - t0).total_seconds() != i * 3600:
             raise ValueError(f"기상 +{i}시간의 시각이 1시간 간격이 아닙니다: {h['at']}")
     moisture = dead_fuel_moisture(hours, init)
@@ -100,5 +86,4 @@ def to_elmfire(
 
 
 def hour_of_year(t: datetime) -> int:
-    """ELMFIRE HOUR_OF_YEAR(1월 1일 0시 = 0). 의성 덱: 2025-03-22 11:00 = 1931."""
     return (t.timetuple().tm_yday - 1) * 24 + t.hour

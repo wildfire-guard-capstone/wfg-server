@@ -1,10 +1,3 @@
-"""`roads` 묶음: 불이 닿았거나 5시간 안에 닿을 큰 도로 구간.
-
-엔진은 「어느 도로의 어느 구간에 언제 불이 닿나」와 가까운 경찰서(사실)까지만 낸다.
-누구에게 무엇을 요청할지는 LLM이 도로 등급과 p.79 · 83 · 95로 쓴다(관리기관 짝짓기는 매뉴얼 몫).
-정렬은 닿는 순(순위 아님).
-"""
-
 from typing import Any
 
 from shapely.ops import linemerge, unary_union
@@ -15,7 +8,7 @@ from rules.core.convert import round1
 from rules.core.places import RoadPiece
 from rules.core.reach import first_p, touches
 
-MAJOR = ("motorway", "trunk", "primary", "secondary", "tertiary")  # 큰 도로만(D, OSM 품질)
+MAJOR = ("motorway", "trunk", "primary", "secondary", "tertiary")
 
 
 def _grade(piece: RoadPiece) -> str:
@@ -23,7 +16,6 @@ def _grade(piece: RoadPiece) -> str:
 
 
 def _road_name(piece: RoadPiece) -> str:
-    """구간 이름 앞부분: 고속도로 = 도로명, 그 밖 = 「번호호선(도로명)」, 번호가 없으면 도로명."""
     if _grade(piece) == "motorway" and piece.name:
         return piece.name
     if piece.ref and piece.name:
@@ -32,12 +24,7 @@ def _road_name(piece: RoadPiece) -> str:
 
 
 def _ends_name(ctx: Context, part, motorway: bool) -> tuple[str, bool]:
-    """구간 양 끝 이름. 고속도로는 가장 가까운 나들목 · 분기점, 그 밖은 끝점이 든 리.
-    상행 · 하행이 같은 이름이 되도록 끝점을 서 → 동(같으면 남 → 북) 순으로 놓는다.
-
-    고속도로인데 나들목 자료가 없으면 리 이름으로 쓰고 False(모름)를 함께 돌려준다.
-    """
-    a, b = sorted(line_ends(part, part), key=lambda pt: (pt.x, pt.y))  # 방향과 상관없이 서 → 동
+    a, b = sorted(line_ends(part, part), key=lambda pt: (pt.x, pt.y))
     if motorway and ctx.inputs.junctions:
         names = [min(ctx.inputs.junctions, key=lambda j: j.geom.distance(pt)).name for pt in (a, b)]
         known = True
@@ -48,33 +35,25 @@ def _ends_name(ctx: Context, part, motorway: bool) -> tuple[str, bool]:
 
 
 def roads_bundle(ctx: Context) -> dict[str, Any]:
-    """`roads`: P0 ~ P5 안 큰 도로 구간.
-
-    1. 큰 도로 조각 중 P5와 겹친 길이 > 0인 것
-    2. 같은 노선(번호, 없으면 도로명)끼리 P5 안 부분을 합치고, 이어진 덩어리 하나 = 구간 하나
-    3. 구간마다 처음 닿는 P · 시각 칸 · 범위 안 길이 · 이름(노선 + 양 끝)
-    4. 가장 가까운 경찰서(관서만)
-    5. 노선과 양 끝 이름이 같은 구간(상행 · 하행)은 하나로 합친다(이른 P, 긴 길이)
-    """
     p5 = ctx.inputs.ranges[5]
     groups: dict[str, list[RoadPiece]] = {}
-    for piece in ctx.inputs.roads:  # 1
+    for piece in ctx.inputs.roads:
         if _grade(piece) in MAJOR and touches(piece.geom, p5):
             groups.setdefault(piece.ref or piece.name or f"id:{piece.id}", []).append(piece)
     sections: dict[tuple[str, str], dict[str, Any]] = {}
     missing_junctions = False
     for pieces in groups.values():
-        union = unary_union([pc.geom.intersection(p5) for pc in pieces])  # 2
+        union = unary_union([pc.geom.intersection(p5) for pc in pieces])
         merged = linemerge(union) if union.geom_type == "MultiLineString" else union
         head = pieces[0]
         motorway = _grade(head) == "motorway"
         for part in getattr(merged, "geoms", [merged]):
             if part.length == 0:
                 continue
-            p = first_p(part, ctx.inputs.ranges)  # 3
+            p = first_p(part, ctx.inputs.ranges)
             ends, known = _ends_name(ctx, part, motorway)
             missing_junctions |= not known
-            station = nearest(part, ctx.inputs.police, "경찰서")  # 4
+            station = nearest(part, ctx.inputs.police, "경찰서")
             row = {
                 "road": _road_name(head),
                 "ref": head.ref,
@@ -86,7 +65,7 @@ def roads_bundle(ctx: Context) -> dict[str, Any]:
                 if station is None
                 else {"name": station.name, "km": km(part, station.geom)},
             }
-            key = (row["road"], row["section"])  # 5
+            key = (row["road"], row["section"])
             old = sections.get(key)
             if old is None or row["first_p"] < old["first_p"]:
                 row["km"] = max(row["km"], old["km"]) if old else row["km"]

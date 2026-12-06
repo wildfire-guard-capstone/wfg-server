@@ -1,5 +1,3 @@
-"""위험도 R(1.00~5.00): 예측 1회마다 R = √(위해 H × 노출 X)."""
-
 import logging
 import math
 from collections import defaultdict
@@ -29,15 +27,9 @@ from risk.weather import HOURS, RAIN_HOURS, dead_fuel_moisture
 
 log = logging.getLogger(__name__)
 
-# risk-3 = 변수 22개(지형 3개 뺌) · risk-2 = √(H × X) 25개
-# risk-1 = 23개 가중평균
 METHOD_VERSION = "risk-3"
 P5 = 5
 
-# (코드, 원문 변수, 축, 가중치) — 기준표 변수 20개(합 0.88, 경사도는 지형복잡도를 합친 0.11)
-# + 추가 2개(규모 0.15 · 주택 0.05)
-# 경사도(slope_up): 기준표 이름은 「경사도_up」이지만 불이 번지는 방향과 비교하지 않는 칸 경사다.
-# 확산 속도(오르막 효과)는 예측이 계산하고, 여기서는 지형이 얼마나 험한지(진화 난이도)를 본다
 FACTORS: list[tuple[str, str, str, float]] = [
     ("slope_up", "경사도", "terrain", 0.11),
     ("aspect", "사면방향", "terrain", 0.06),
@@ -63,10 +55,9 @@ FACTORS: list[tuple[str, str, str, float]] = [
     ("houses_nearby", "주변 주택 수(P5 + 1 km)", "exposure", 0.05),
 ]
 AXES = ("terrain", "fuel", "weather", "infrastructure", "scale", "exposure")
-HAZARD_AXES = ("terrain", "fuel", "weather", "scale")  # H(위해)
-EXPOSURE_AXES = ("infrastructure", "exposure")  # X(노출)
+HAZARD_AXES = ("terrain", "fuel", "weather", "scale")
+EXPOSURE_AXES = ("infrastructure", "exposure")
 
-# 응답 코드 → risk/ 변수 키(risk.criteria)
 KEY_OF = {
     "slope_up": "slope",
     "aspect": "aspect",
@@ -92,7 +83,6 @@ KEY_OF = {
     "houses_nearby": "houses_1km",
 }
 
-# 예측 기상(predictions.weather.hours)에서 읽는 값: risk 키 → 시간별 칸 이름
 FROM_FORECAST = {"temp": "temp", "humidity": "humidity", "wind": "wind_speed", "precip": "precip"}
 
 NO_GRID = "지형 · 연료 지역 격자 없음(설정 RISK_GRID_DIR)"
@@ -113,16 +103,13 @@ GAP_IN_FORECAST = "예측 기상에 0 ~ 5시간 중 빈 시각이 있음"
 class FactorGrade:
     code: str
     raw_value: float | str | None
-    grade: float | None  # 1~5(면적 · 시각 평균이라 소수일 수 있음), 못 구하면 None(빼고 평균)
+    grade: float | None
     reason: str | None
     source: str | None
     value_at: datetime | None
 
 
-# 입력 모으기
 def forecast_inputs(weather: dict[str, Any]) -> dict[str, dict[int, float | None]]:
-    """예측 기상(0시부터 9개 시각) → risk 입력(변수 → 0시 뒤 몇 시간 → 값).
-    강수량은 1 ~ 5시간 뒤 각 시각의 1시간 강수(risk.weather.RAIN_HOURS)."""
     hours = weather.get("hours") or []
 
     def at(i: int, name: str) -> float | None:
@@ -136,7 +123,6 @@ def forecast_inputs(weather: dict[str, Any]) -> dict[str, dict[int, float | None
 
 
 def moisture_inputs(weather: dict[str, Any]) -> tuple[dict[int, float], bool]:
-    """(0 ~ 5시간의 1시간 연료 수분 %, ELMFIRE가 쓴 값인가). 빈 시각이 있으면 ({}, False)."""
     hours = (weather.get("hours") or [])[: len(HOURS)]
     if len(hours) < len(HOURS):
         return {}, False
@@ -151,7 +137,6 @@ def moisture_inputs(weather: dict[str, Any]) -> tuple[dict[int, float], bool]:
 
 
 def weather_inputs(weather: dict[str, Any]) -> tuple[dict[str, dict], float | None]:
-    """예측 기상 → (risk 입력 7개, 7일 누적 강수량). 지상관측은 값 하나를 0 ~ 5시간에 쓴다."""
     seen = weather.get(SURFACE) or {}
     out: dict[str, dict] = forecast_inputs(weather) | {"moisture": moisture_inputs(weather)[0]}
     for k in ("pressure", "ground_temp"):
@@ -163,8 +148,6 @@ def weather_inputs(weather: dict[str, Any]) -> tuple[dict[str, dict], float | No
 def static_grid(
     bounds: tuple[float, float, float, float],
 ) -> tuple[StaticGrid | None, str | None]:
-    """범위(P5 경계 상자)에 걸친 지역 격자 칸과, 못 읽었을 때 이유.
-    설정 RISK_GRID_DIR가 비거나 파일이 없으면 지형 · 연료 13개는 빼고 계산한다."""
     folder = get_settings().risk_grid_dir
     if not folder:
         return None, NO_GRID
@@ -173,14 +156,13 @@ def static_grid(
         return None, f"{NO_GRID} — {folder}에 파일이 없음"
     try:
         sg = grid_mod.load(folder, bounds=bounds)
-    except Exception as exc:  # noqa: BLE001 — 격자 없이도 나머지 변수로 계산한다
+    except Exception as exc:  # noqa: BLE001
         log.exception("위험도 지역 격자를 읽지 못함: %s", folder)
         return None, f"지역 격자를 읽지 못함({type(exc).__name__})"
     return (sg, None) if sg is not None else (None, OUT_OF_GRID)
 
 
 def vulnerable_zones(session: Session, area: BaseGeometry) -> list[tuple[BaseGeometry, float]]:
-    """범위에 걸친 리 → (경계, 65세 이상 + 0 ~ 14세 추정). 추정이 없는 리(인근 시군)는 뺀다."""
     rows = session.execute(
         text(
             "SELECT ST_AsBinary(geom), pop65_est, pop0_14_est FROM villages"
@@ -193,7 +175,6 @@ def vulnerable_zones(session: Session, area: BaseGeometry) -> list[tuple[BaseGeo
 
 
 def house_points(session: Session, bounds: tuple[float, float, float, float]) -> np.ndarray:
-    """경계 상자 안 주택 점(map_features kind=house) → (k, 2) 좌표."""
     rows = session.execute(
         text(
             "SELECT ST_X(geom), ST_Y(geom) FROM map_features WHERE kind = 'house'"
@@ -205,8 +186,6 @@ def house_points(session: Session, bounds: tuple[float, float, float, float]) ->
 
 
 def with_houses(zones: list[tuple[BaseGeometry, float]], houses_xy: np.ndarray) -> list[tuple]:
-    """리마다 그 리 안 주택 좌표를 붙인다(risk.overlap.zone_sum이 주택 비율로 나누게).
-    주택이 없는 리는 그대로(겹친 면적 비율)."""
     out: list[tuple] = []
     for geom, n in zones:
         inside = (
@@ -218,12 +197,10 @@ def with_houses(zones: list[tuple[BaseGeometry, float]], houses_xy: np.ndarray) 
     return out
 
 
-# 노출(취약계층 · 주택 수)을 세는 범위 = P5 + 이 거리(risk.criteria.HOUSE_RADIUS_M, 1 km)
 EXPOSURE_RADIUS_M = HOUSE_RADIUS_M
 
 
 def build_inputs(session: Session, prediction: Prediction) -> tuple[calc.RiskInputs, str | None]:
-    """예측 1회 → (risk 입력, 지역 격자를 못 쓴 이유). 좌표는 DB 그대로(EPSG:5179 = risk 좌표)."""
     p5 = to_shape(
         session.scalar(
             select(PredictionSlice.geom).where(
@@ -234,7 +211,6 @@ def build_inputs(session: Session, prediction: Prediction) -> tuple[calc.RiskInp
     static, grid_reason = static_grid(p5.bounds)
     scope = p5.buffer(EXPOSURE_RADIUS_M)
     zones = vulnerable_zones(session, scope)
-    # 리 전체의 주택이 있어야 「안에 든 비율」을 잴 수 있어 겹친 리 경계까지 넓혀 읽는다
     x0, y0, x1, y1 = scope.bounds
     for g, _ in zones:
         gx0, gy0, gx1, gy1 = g.bounds
@@ -275,7 +251,6 @@ def build_inputs(session: Session, prediction: Prediction) -> tuple[calc.RiskInp
     return inputs, grid_reason
 
 
-# 결과 → 응답 모양
 def _missing_reason(key: str, grid_reason: str | None) -> str:
     if key in STATIC_KEYS:
         return grid_reason or OUT_OF_GRID
@@ -287,7 +262,7 @@ def _missing_reason(key: str, grid_reason: str | None) -> str:
 def _raw(f: calc.Factor) -> float | str | None:
     if f.value is not None:
         return round(float(f.value), 3)
-    return f.detail or None  # 사면방향 · 수종: 범주별 면적 비율 글
+    return f.detail or None
 
 
 def to_grades(
@@ -298,7 +273,6 @@ def to_grades(
     grid_reason: str | None,
     surface_at: datetime | None = None,
 ) -> list[FactorGrade]:
-    """risk 결과(변수 키) → FACTORS 순서의 FactorGrade 22개."""
     by_key = {f.key: f for f in res.factors}
     out = []
     for code, *_ in FACTORS:
@@ -323,7 +297,6 @@ def to_grades(
 
 
 def grade_factors(session: Session, prediction: Prediction) -> list[FactorGrade]:
-    """변수 22개의 원값 · 등급. 못 구한 변수는 grade=None + reason."""
     inputs, grid_reason = build_inputs(session, prediction)
     res = calc.compute_risk(inputs)
     seen_at = ((prediction.weather or {}).get(SURFACE) or {}).get("at")
@@ -332,7 +305,7 @@ def grade_factors(session: Session, prediction: Prediction) -> list[FactorGrade]
         base_at=prediction.base_at,
         weather_source=(prediction.weather or {}).get("source"),
         grid_reason=grid_reason,
-        surface_at=datetime.fromisoformat(seen_at) if seen_at else None,  # 0시가 늦으면 앞 시각
+        surface_at=datetime.fromisoformat(seen_at) if seen_at else None,
     )
 
 
@@ -342,9 +315,6 @@ def _mean(part: list[tuple[float, float]]) -> float | None:
 
 
 def aggregate(grades: list[FactorGrade]) -> dict[str, Any]:
-    """R = √(H × X). H · X = 그 묶음 안 값이 있는 변수의 가중평균(빠진 변수는 분모에서도 뺀다).
-    X가 없으면 R = H, H가 없으면 계산하지 않는다(UNAVAILABLE).
-    contribution = 그 묶음 점수(H 또는 X)에 대한 기여(묶음 안 합 = H 또는 X)."""
     by_code = {g.code: g for g in grades}
     included = [(f, by_code[f[0]]) for f in FACTORS if by_code[f[0]].grade is not None]
     wsum = sum(f[3] for f, _ in included)
@@ -401,7 +371,6 @@ def aggregate(grades: list[FactorGrade]) -> dict[str, Any]:
 
 
 def unavailable_reasons(grades: list[FactorGrade]) -> list[str]:
-    """뺀 변수 · 대체값의 이유를 이유별로 묶는다 — 「이유: 변수, 변수 …」."""
     names = {code: name for code, name, *_ in FACTORS}
     groups: dict[str, list[str]] = defaultdict(list)
     for g in grades:
@@ -411,7 +380,6 @@ def unavailable_reasons(grades: list[FactorGrade]) -> list[str]:
 
 
 def compute_risk(session: Session, prediction: Prediction) -> dict[str, Any]:
-    """위험도 응답 모양. 등급 구간(grade)은 아직 정하지 않아 null."""
     grades = grade_factors(session, prediction)
     return {
         "prediction_id": prediction.id,

@@ -1,6 +1,4 @@
 # ruff: noqa: E501
-"""상황 정정: 자유 문장 → 정정 가능 항목의 변경안(확인 카드). 저장은 하지 않는다."""
-
 import re
 from dataclasses import dataclass, field
 from typing import Any
@@ -35,7 +33,6 @@ NOT_ALLOWED_REASON = {
     "no_count": "투입 수를 읽지 못했습니다. 「헬기 2대 추가」처럼 수를 넣어 다시 입력해 주십시오.",
 }
 
-# 수 읽기
 
 KOR_UNITS = {
     "한": 1, "하나": 1, "두": 2, "둘": 2, "세": 3, "셋": 3, "석": 3, "네": 4, "넷": 4,
@@ -66,7 +63,6 @@ def read_count(word: str) -> int | None:
 
 
 def counts_in(text: str) -> set[int]:
-    """입력에 나온 수(숫자 · 한글 수사) — LLM이 낸 count를 대조한다."""
     out = {int(n.replace(",", "")) for n in re.findall(r"\d[\d,]*", text)}
     for m in COUNT.finditer(text):
         n = read_count(m.group(1))
@@ -75,31 +71,24 @@ def counts_in(text: str) -> set[int]:
     return out
 
 
-# 해석 결과
-
-
 @dataclass
 class Draft:
-    """해석한 변화 1건(검사 전)."""
-
-    kind: str  # evacuated · evac_order · pre_evac_done · disaster_sms_sent · helicopter · vehicle · crew
+    kind: str
     village: str = ""
     emd: str = ""
     value: bool = True
     count: int | None = None
-    mode: str = "add"  # add · remove · set
-    group: str = ""  # forest · military … (기관을 말했을 때만)
+    mode: str = "add"
+    group: str = ""
     text: str = ""
 
 
 @dataclass
 class Parsed:
     drafts: list[Draft] = field(default_factory=list)
-    not_allowed: list[dict[str, str]] = field(default_factory=list)  # {kind, text}
-    source: str = "rules"  # rules · llm
+    not_allowed: list[dict[str, str]] = field(default_factory=list)
+    source: str = "rules"
 
-
-# 규칙 해석
 
 GROUP_WORDS = {
     "helicopter": r"헬기|헬리콥터|헬리",
@@ -129,12 +118,10 @@ AGENCY_WORDS = {
         ("other", r"기타|자원봉사"),
     ],
 }
-# 자원 구절: 「헬기 2대」 · 「소방차 다섯 대」 · 「진화대원 30명」. 앞의 기관 말 · 뒤의 동사는 같은 절에서만
-# 본다(_clause_before · _clause_after) — 절을 넘어 「더 왔고 … 철수」의 철수를 앞 구절에 붙이지 않게.
 RES = re.compile(
     rf"(?P<word>{'|'.join(GROUP_WORDS.values())})\s*(?P<mid>[가-힣\s]{{0,6}}?)\s*"
     r"(?P<count>\d[\d,]*|(?:열|스무|스물|서른|마흔|쉰)?\s?(?:하나|한|둘|두|셋|세|석|넷|네|다섯|여섯|일곱|여덟|아홉)?)\s*(?P<unit>대|명|기)"
-    r"(?=(?:[은는이가을를도로만와과]|으로)?(?![가-힣]))"  # 「2대는 산림청」처럼 조사 하나는 붙어도 된다
+    r"(?=(?:[은는이가을를도로만와과]|으로)?(?![가-힣]))"
 )
 CLAUSE = re.compile(r"(?:하고|그리고|이고|으며|며|고|는데|인데)\s|[,.;\n]")
 
@@ -199,16 +186,13 @@ VERBS = [
     ),
 ]
 SMS = re.compile(r"(?:재난\s*)?문자\s*(?:를|가|는)?\s*(?:보냈|발송|송출|나갔|했|함|됨)")
-# 「문자는 아직 안 나갔어」 · 「문자 발송 취소」 · 「문자 안 보냈어」 — 송출 기록을 되돌린다
 SMS_NOT = re.compile(
     r"문자\S*\s*(?:발송|송출)?\S*\s*(?:아직\s*)?(?:안|못)\s*(?:나갔|보냈|보내|발송|송출|갔|했|됐)"
     r"|문자\S*\s*(?:발송|송출)?\S*\s*(?:취소|철회)"
     r"|문자\S*\s*(?:발송|송출)\S*\s*(?:하지|되지)\s*않"
 )
 SMS_WORD = re.compile(r"문자|CBS")
-# 값을 「아니오」로 되돌린다는 말(취소 · 잘못 보고 · 아직 안 …) — LLM이 낸 false를 입력과 대조한다
 NEGATION = re.compile(r"취소|철회|해제|잘못|오보|아니|아직|안\s|않|못\s|번복|정정")
-# 인명 피해 구절(「진화대원 2명 부상」)의 수는 투입 수가 아니다
 CASUALTY = re.compile(r"부상|다쳤|다침|사망|숨졌|숨짐|고립|갇혔|실종|연락\s*두절|쓰러")
 NOT_ALLOWED = [
     (
@@ -233,7 +217,6 @@ def _group_of(kind: str, text: str, word: str) -> str:
 
 
 def _move_target(kind: str, group: str, after: str) -> str:
-    """미상 · 기타 칸 구절 뒤에 다른 기관만 오면(「… 2대는 산림청이었어」) 옮길 칸, 아니면 ""."""
     if group != UNSPECIFIED[kind] or REMOVE.search(after) or ADD.search(after) or SET.search(after):
         return ""
     to = _group_of(kind, after, "")
@@ -252,9 +235,7 @@ def parse_rules(text: str) -> Parsed:
         kind = next(k for k, pat in GROUP_WORDS.items() if re.fullmatch(pat, word))
         before, after = _clause_before(text, m.start()), _clause_after(text, m.end())
         around = before + " " + m.group("mid") + " " + after
-        if CASUALTY.search(
-            around
-        ):  # 「진화대원 2명 부상」: 투입 수로 읽지 않는다(아래에서 처리 불가 안내)
+        if CASUALTY.search(around):
             used.append(m.span())
             casualty = True
             continue
@@ -263,13 +244,13 @@ def parse_rules(text: str) -> Parsed:
         phrase = (before.strip() + " " + m.group(0) + after).strip()
         used.append(m.span())
         to = _move_target(kind, group, after)
-        if to:  # 「미상 헬기 2대는 산림청」: 미상 칸에서 빼 산림청 칸에 넣는다(합계는 그대로)
+        if to:
             out.drafts.append(Draft(kind, count=count, mode="remove", group=group, text=phrase))
             out.drafts.append(Draft(kind, count=count, mode="add", group=to, text=phrase))
             continue
         out.drafts.append(Draft(kind, count=count, mode=mode, group=group, text=phrase))
     rest = text
-    for a, b in reversed(used):  # 자원 구절을 지운 나머지에서 마을 · 문자 · 처리 불가를 찾는다
+    for a, b in reversed(used):
         rest = rest[:a] + " " * (b - a) + rest[b:]
     pos = 0
     verb_hits = sorted(
@@ -309,9 +290,6 @@ def parse_rules(text: str) -> Parsed:
     return out
 
 
-# LLM 해석
-
-
 def parse_llm(llm: Any, ctx: Context, text: str, trace: dict | None = None) -> Parsed:
     names = sorted({v["name"] for v in ctx.villages if v.get("name")})
     emds = sorted({v["emd"] for v in ctx.villages if v.get("emd")})
@@ -332,7 +310,7 @@ def parse_llm(llm: Any, ctx: Context, text: str, trace: dict | None = None) -> P
             continue
         if kind in GROUPS:
             n = c.get("count")
-            if not isinstance(n, int) or n not in allowed_counts:  # 입력에 없는 수 = 지어낸 수
+            if not isinstance(n, int) or n not in allowed_counts:
                 out.not_allowed.append({"kind": "no_count", "text": c.get("text", "")})
                 continue
             group = c.get("group") or ""
@@ -365,19 +343,13 @@ def parse_llm(llm: Any, ctx: Context, text: str, trace: dict | None = None) -> P
     return out
 
 
-# 검사 · 변경안
-
-
 class CorrectionError(Exception):
-    """확인안을 만들 수 없는 입력(422 · 409). code는 API 오류 코드."""
-
     def __init__(self, status: int, code: str, message: str):
         super().__init__(message)
         self.status, self.code, self.message = status, code, message
 
 
 def resolve(ctx: Context, name: str, emd: str = "") -> list[dict[str, Any]]:
-    """마을 이름 → 후보(villages.id). 「괴산1리」 · 「괴산」도 「괴산리」로 찾는다."""
     base = re.sub(r"\s|\d", "", name or "")
     if base and not base.endswith("리"):
         base += "리"
@@ -387,7 +359,6 @@ def resolve(ctx: Context, name: str, emd: str = "") -> list[dict[str, Any]]:
         {"id": v["id"], "name": v["name"], "emd": v.get("emd"), "sigungu": v.get("sigungu")}
         for v in zone
     ] + list(ctx.villages)
-    # 같은 이름이 여러 곳이면 ① 이번 제안서의 마을 ② 산불 시군구 ③ 인접 시군구 순으로 좁힌다
     tiers = [
         [v for v in pool if str(v["id"]) in zone_ids],
         [v for v in pool if v.get("home", True)],
@@ -403,9 +374,6 @@ def resolve(ctx: Context, name: str, emd: str = "") -> list[dict[str, Any]]:
     return []
 
 
-# 기관을 말하지 않은 투입 수를 넣을 칸. 규칙 엔진은 기관별 칸을 더해 합계를 다시 계산하므로(엔진 입력
-# deployed_of는 total을 버림) 합계만 바꾸면 제안서에 반영되지 않는다. 헬기는 「미상」, 인력 · 차량은 「기타」
-# 칸(UNSPECIFIED)에 넣고, 기관을 알게 되면 「미상 헬기 2대는 산림청」처럼 다시 정정한다.
 AGENCY_HINT = {
     "helicopter": "산림청 · 지자체 · 소방 · 군 · 경찰",
     "vehicle": "소방차 · 진화차",
@@ -421,7 +389,6 @@ MOVE_EXAMPLE = {
 def _deployed_change(
     ctx: Context, d: Draft, pending: dict[str, Any]
 ) -> tuple[list[dict[str, Any]], str | None]:
-    """투입 수 변화 1건 → (변경안, 확인 카드에 보일 메모). 줄일 기관을 꼭 알아야 하면 NeedsAgency."""
     group, sub = d.kind, d.group
     note = None
     if not sub:
@@ -431,21 +398,21 @@ def _deployed_change(
             f"(기관을 알면 「{MOVE_EXAMPLE[group]}」처럼 다시 정정해 주십시오)."
         )
     cur = dict((ctx.situation.get("deployed") or {}).get(group) or {})
-    cur.update(pending.get(group, {}))  # 같은 입력 안에서 앞선 변경을 이어 받는다
+    cur.update(pending.get(group, {}))
     total = slot_value(cur, group, "total")
     n = d.count or 0
-    before_sub = slot_value(cur, group, sub)  # 미상 · 기타 칸은 합계의 남는 몫까지
+    before_sub = slot_value(cur, group, sub)
     if d.mode == "add":
         delta = n
     elif d.mode == "remove":
         delta = -n
-    elif d.group:  # 기관 칸을 n으로
+    elif d.group:
         delta = n - before_sub
-    else:  # 합계를 n으로(모르는 기관 몫은 미상 · 기타 칸에서)
+    else:
         delta = n - total
     after_total, after_sub = total + delta, before_sub + delta
     if after_total >= 0 and after_sub < 0 and not d.group:
-        raise NeedsAgency(group)  # 미상 · 기타 칸에 뺄 만큼이 없으면 어느 기관이 줄었는지 묻는다
+        raise NeedsAgency(group)
     if after_total < 0 or after_sub < 0:
         raise CorrectionError(
             422,
@@ -467,11 +434,6 @@ def _deployed_change(
 
 
 def over_capacity(item: str, before: int, after: int, capacity: dict[str, int]) -> str | None:
-    """투입 칸(helicopter.forest 등)이 자원 현황 상한을 넘게 늘면 그 이유, 아니면 None.
-
-    상한 = 자원 테이블의 대기 + 이 산불 투입 대수(app repo.capacity). 줄이는 정정과 상한을 모르는 칸
-    (군 · 경찰 · 미상 · 기타 · 인력)은 통과한다. 확인안과 저장이 같이 쓴다.
-    """
     cap = capacity.get(item)
     if cap is None or after <= before or after <= cap:
         return None
@@ -485,7 +447,7 @@ def over_capacity(item: str, before: int, after: int, capacity: dict[str, int]) 
 
 
 class OverCapacity(Exception):
-    """확인안에서는 그 줄만 반영하지 않음(ignored)으로 보인다."""
+    pass
 
 
 class NeedsAgency(Exception):
@@ -497,7 +459,6 @@ class NeedsAgency(Exception):
 def build_changes(
     ctx: Context, parsed: Parsed
 ) -> tuple[list[dict[str, Any]], list[dict[str, str]], list[str]]:
-    """해석 → (변경안, 무시한 것, 메모). 대상을 못 찾으면 CorrectionError."""
     changes: dict[tuple[str, str, str], dict[str, Any]] = {}
     ignored: list[dict[str, str]] = []
     notes: list[str] = []
@@ -574,7 +535,7 @@ def build_changes(
                 )
             for ch in got:
                 key = ("deployed", "", ch["item"])
-                if key in changes:  # 같은 칸을 두 번 바꾸면 처음 before · 마지막 after
+                if key in changes:
                     ch = {**ch, "before": changes[key]["before"]}
                 changes[key] = ch
     for n in parsed.not_allowed:
@@ -586,7 +547,6 @@ def build_changes(
                 ),
             }
         )
-    # 칸을 옮기면 합계 줄은 처음 · 끝이 같다 → 바뀌지 않은 줄은 뺀다
     out = [c for c in changes.values() if c["target"] != "deployed" or c["before"] != c["after"]]
     for ch in out:
         ch["label"] = change_label(ch)
@@ -603,21 +563,10 @@ def _agency_in_text(kind: str, group: str, text: str) -> bool:
 
 
 def merge(llm: Parsed, rules: Parsed, text: str, trace: dict | None = None) -> Parsed:
-    """LLM 해석 + 규칙 해석. LLM은 입력에 없는 것을 고를 수 있으므로(예: 「박곡리」 → enum에 있는
-    「도옥리」, 「군 헬기」 → 지자체) 입력 글로 다시 대조한다.
-
-    - 마을: LLM이 고른 이름(「리」 뺀 줄기)이 입력에 있어야 받는다
-    - 투입 수: LLM이 고른 기관 말이 입력에 없으면 규칙이 같은 종류 · 수에서 찾은 기관으로(없으면 기관 없음)
-    - LLM이 빠뜨린 변화(규칙만 찾은 것)는 더한다
-    - 「투입 수를 읽지 못했습니다」: 그 구절의 수를 규칙이 다 읽었으면 빼고 보인다
-    - 처리 불가: LLM이 「그 밖」이라 했어도 규칙이 구체 이유(대응단계 · 기상 …)를 찾았으면 그 이유로
-    """
     out = Parsed(source="llm+rules")
     dropped: list[str] = []
     seen: dict[tuple, int] = {}
     rules_sms = next((r for r in rules.drafts if r.kind == "disaster_sms_sent"), None)
-    # 규칙이 찾은 칸 옮기기(「미상 헬기 2대는 산림청」 → 미상 빼기 + 산림청 더하기)는 규칙 해석을 쓴다.
-    # LLM이 한쪽만 내면(산림청 2대 추가) 합계가 늘어나 버린다
     moves = [
         r
         for r in rules.drafts
@@ -629,8 +578,6 @@ def merge(llm: Parsed, rules: Parsed, text: str, trace: dict | None = None) -> P
     for d in llm.drafts:
         if d.kind in GROUPS and (d.kind, d.count) in moved:
             continue
-        # 「산림청 헬기 3대와 지자체 헬기 2대」를 5대 하나로 합쳐 낸 것: 규칙이 읽은 3대 · 2대를 쓴다
-        # (합이 문장의 다른 수 「진화차 5대」와 같으면 입력에 있는 수로 통과해 산림청이 8대가 됐다)
         counts = [r.count or 0 for r in rules.drafts if r.kind == d.kind]
         if (
             d.kind in GROUPS
@@ -640,23 +587,20 @@ def merge(llm: Parsed, rules: Parsed, text: str, trace: dict | None = None) -> P
         ):
             dropped.append(f"sum:{d.kind}")
             continue
-        # 같은 변화를 되풀이해 내면(예: 「헬기 1대 추가」가 두세 번) 한 번만 받는다.
-        # 입력에 그 구절이 정말 여러 번 있으면(규칙이 센 만큼) 그만큼은 받는다
         same_key = (d.kind, d.group, d.mode, d.count, _stem(d.village), d.emd, d.value)
         seen[same_key] = seen.get(same_key, 0) + 1
         in_text = sum(r.kind == d.kind and r.count == d.count for r in rules.drafts)
         if seen[same_key] > max(1, in_text if d.kind in GROUPS else 1):
             dropped.append(f"repeat:{d.kind}")
             continue
-        # 「아니오」로 되돌리는 변화는 입력에 그런 말(취소 · 잘못 · 아직 안 …)이 있을 때만
         if d.kind not in GROUPS and d.value is False and not NEGATION.search(text + " "):
             dropped.append(f"{d.kind}:false")
             continue
         if d.kind == "disaster_sms_sent":
-            if not SMS_WORD.search(text):  # 입력에 문자 얘기가 없다
+            if not SMS_WORD.search(text):
                 dropped.append("disaster_sms_sent")
                 continue
-            if rules_sms is not None:  # 송출했다 · 안 했다는 규칙이 읽은 쪽을 따른다
+            if rules_sms is not None:
                 d.value = rules_sms.value
         if d.kind in VILLAGE_ITEMS:
             stem = _stem(d.village)
@@ -678,9 +622,7 @@ def merge(llm: Parsed, rules: Parsed, text: str, trace: dict | None = None) -> P
         return (d.kind, d.count) if d.kind in GROUPS else (d.kind,)
 
     have = {key(d) for d in out.drafts}
-    out.drafts += [
-        r for r in rules.drafts if key(r) not in have
-    ]  # 옮기기 둘은 여기서 함께 들어온다
+    out.drafts += [r for r in rules.drafts if key(r) not in have]
     specific = [n for n in rules.not_allowed if n["kind"] not in ("other",)]
     kinds = {n["kind"] for n in specific}
     extra: list[dict[str, str]] = []
@@ -688,19 +630,18 @@ def merge(llm: Parsed, rules: Parsed, text: str, trace: dict | None = None) -> P
         kind = n.get("kind")
         if kind in kinds or (kind == "other" and specific):
             continue
-        # LLM이 합계(3대 + 2대 = 5)를 내 버린 구절인데 규칙이 그 수를 다 읽었으면 못 읽은 것이 아니다
         read = {d.count for d in out.drafts if d.kind in GROUPS}
         counts = counts_in(n.get("text", ""))
         if kind == "no_count" and counts and counts <= read:
             dropped.append("no_count")
             continue
-        if kind == "no_village":  # 입력에 대피 얘기가 없는데 LLM이 마을 없는 대피 변화를 낸 것
+        if kind == "no_village":
             dropped.append("no_village")
             continue
-        if any(e.get("kind") == kind for e in extra):  # 같은 이유는 한 번만
+        if any(e.get("kind") == kind for e in extra):
             continue
         extra.append(n)
-    if "injury" in kinds:  # 인명 피해 구절의 수를 LLM이 투입 수로 내도 받지 않는다
+    if "injury" in kinds:
         casualty_counts = {
             read_count(m.group("count"))
             for m in RES.finditer(text)
@@ -720,7 +661,6 @@ def merge(llm: Parsed, rules: Parsed, text: str, trace: dict | None = None) -> P
 def preview(
     ctx: Context, text: str, llm: Any | None = None, trace: dict | None = None
 ) -> dict[str, Any]:
-    """정정 입력 → CORRECTION_PREVIEW 또는 UNSUPPORTED. 대상 문제는 CorrectionError."""
     if ctx.ended:
         raise CorrectionError(
             409, "INCIDENT_ENDED", "종료된 산불은 상황을 정정할 수 없습니다(질문은 할 수 있습니다)."
@@ -729,7 +669,7 @@ def preview(
     if llm is not None:
         try:
             parsed = merge(parse_llm(llm, ctx, text, trace), rules, text, trace)
-        except (ValueError, KeyError, TypeError) as exc:  # JSON이 깨지면 규칙으로
+        except (ValueError, KeyError, TypeError) as exc:
             if trace is not None:
                 trace["correction_llm_error"] = str(exc)
     if trace is not None:
@@ -750,7 +690,6 @@ def preview(
 
 
 def summary(changes: list[dict[str, Any]]) -> str:
-    """확인 카드 머리 문장. 투입 수는 기관 칸 줄만 센다(합계 줄은 같은 변경의 결과)."""
     shown = [c for c in changes if not (c["target"] == "deployed" and c["item"].endswith(".total"))]
     return (
         f"{josa(f'변경 {len(shown)}건', '을', '를')} 확인하면 상황에 저장하고 제안서를 다시 만듭니다: "

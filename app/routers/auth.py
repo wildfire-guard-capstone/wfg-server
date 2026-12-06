@@ -1,5 +1,3 @@
-"""로그인 · 내 계정 · 로그아웃 기록."""
-
 from fastapi import APIRouter, Request, Response
 
 from app.api.deps import AnyUser, Db

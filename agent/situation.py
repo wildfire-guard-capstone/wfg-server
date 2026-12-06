@@ -1,20 +1,8 @@
-# ruff: noqa: E501
-"""상황 판정 깃발.
-
-규칙 엔진 bundles에서 이번 예측의 상황을 읽어 참 · 거짓 깃발로 만든다. 깃발은 판정이지 제안이 아니다 —
-C3 규칙층 구획의 「이번 상황」 한 줄(summary)과
-지금 면적 검사에만 쓴다. 문장 내용과 근거는 LLM이 근거 검색으로 정한다.
-
-    f = flags(bundles, items, common)
-    f["large_now"], f["escalation"], f["commander_change"], f["night_arrival"], …
-"""
-
 from typing import Any
 
 STAGE_NO = {"초기대응": 0, "1단계": 1, "2단계": 2, "3단계": 3}
-LARGE_HA = 100  # 대형산불 = 피해면적 100 ha 이상(시행령 제21조① · 매뉴얼 p.114)
+LARGE_HA = 100
 UPPER = ("도지사", "특별시장", "광역시장", "특별자치", "산림청장")
-# 송출 지역 변화(rules/bundles/alerts.py `_change`): new · up · same · down. 「same」은 변화로 보지 않는다
 ALERT_CHANGED = ("new", "up", "down")
 
 
@@ -48,7 +36,7 @@ def flags(
         "now_ha": now_ha,
         "p5_ha": p5_ha,
         "large_now": now_ha >= LARGE_HA,
-        "large_soon": now_ha < LARGE_HA and cross is not None,  # 8시간 안에 대형산불 기준을 넘음
+        "large_soon": now_ha < LARGE_HA and cross is not None,
         "large_at": cross.get("until") if cross and now_ha < LARGE_HA else None,
         "small": now_ha < LARGE_HA and cross is None,
         "stage_now": st.get("now", {}).get("stage"),
@@ -100,11 +88,9 @@ def _requests(items: list[dict[str, Any]], iid: str) -> int:
 
 
 def summary(f: dict[str, Any]) -> str:
-    """프롬프트에 넣는 상황 한 줄(판정 값만)."""
     if f["large_now"]:
         size = f"대형산불(지금 {f['now_ha']} ha, 100 ha 이상)"
     elif f["large_soon"]:
-        # 지금 면적과 넘는 시각을 나눠 써서 LLM이 「14:50 무렵 48.5 ha」처럼 뭉개지 않게 한다
         size = (
             f"지금 면적 {f['now_ha']} ha, 대형산불 기준 100 ha를 넘을 수 있는 시각 {f['large_at']}"
         )

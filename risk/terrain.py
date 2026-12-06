@@ -1,13 +1,11 @@
-"""지형 변수 7개를 DEM(정사각 격자, 행 0 = 북쪽)에서 계산한다."""
-
 import heapq
 
 import numpy as np
 
-FLAT_SLOPE_DEG = 0.5  # ELMFIRE 입력 step1_terrain.py와 같은 평지 기준
+FLAT_SLOPE_DEG = 0.5
 TPI_RADIUS_M = 150.0
-RELIEF_WINDOW = 7  # 칸
-STREAM_KM2 = 0.5  # 물길로 보는 집수 면적
+RELIEF_WINDOW = 7
+STREAM_KM2 = 0.5
 
 _NB8 = ((-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1))
 
@@ -17,13 +15,12 @@ def _pad(z: np.ndarray) -> np.ndarray:
 
 
 def slope_aspect(dem: np.ndarray, cs: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """(경사 °, 사면방향 °(북 = 0 시계방향, 경사면이 바라보는 쪽), 평지 여부)."""
     z = _pad(dem.astype("float64"))
     a, b, c = z[:-2, :-2], z[:-2, 1:-1], z[:-2, 2:]
     d, f = z[1:-1, :-2], z[1:-1, 2:]
     g, h, i = z[2:, :-2], z[2:, 1:-1], z[2:, 2:]
-    dzdx = ((c + 2 * f + i) - (a + 2 * d + g)) / (8 * cs)  # 동쪽으로 갈수록 +
-    dzdy = ((g + 2 * h + i) - (a + 2 * b + c)) / (8 * cs)  # 남쪽(행 아래)으로 갈수록 +
+    dzdx = ((c + 2 * f + i) - (a + 2 * d + g)) / (8 * cs)
+    dzdy = ((g + 2 * h + i) - (a + 2 * b + c)) / (8 * cs)
     slope = np.degrees(np.arctan(np.hypot(dzdx, dzdy)))
     aspect = (np.degrees(np.arctan2(-dzdx, dzdy)) + 360.0) % 360.0
     flat = slope < FLAT_SLOPE_DEG
@@ -31,7 +28,6 @@ def slope_aspect(dem: np.ndarray, cs: float) -> tuple[np.ndarray, np.ndarray, np
 
 
 def curvature(dem: np.ndarray, cs: float) -> np.ndarray:
-    """전곡률(1/100 m): −2(D + E) × 100. 능선 · 볼록 = +, 골짜기 · 오목 = −."""
     z = _pad(dem.astype("float64"))
     z5 = z[1:-1, 1:-1]
     d = ((z[1:-1, :-2] + z[1:-1, 2:]) / 2 - z5) / cs**2
@@ -47,7 +43,6 @@ def _disk_offsets(radius_cells: int) -> list[tuple[int, int]]:
 
 
 def tpi(dem: np.ndarray, cs: float, radius_m: float = TPI_RADIUS_M) -> np.ndarray:
-    """고도 − 반경 radius_m 원(가운데 칸 포함) 안 평균 고도. 가장자리는 끝 값을 늘여 채운다."""
     r = int(round(radius_m / cs))
     z = np.pad(dem.astype("float64"), r, mode="edge")
     h, w = dem.shape
@@ -67,7 +62,6 @@ def _sliding(a: np.ndarray, n: int, axis: int, fn) -> np.ndarray:
 
 
 def relief(dem: np.ndarray, window: int = RELIEF_WINDOW) -> np.ndarray:
-    """window × window칸 창 안 최고 − 최저 고도(m). 정사각 창이라 가로 · 세로로 나눠 구한다."""
     z = dem.astype("float64")
     hi = _sliding(_sliding(z, window, 1, np.max), window, 0, np.max)
     lo = _sliding(_sliding(z, window, 1, np.min), window, 0, np.min)
@@ -75,10 +69,6 @@ def relief(dem: np.ndarray, window: int = RELIEF_WINDOW) -> np.ndarray:
 
 
 def fill_order(dem: np.ndarray, eps: float = 1e-4) -> tuple[np.ndarray, np.ndarray]:
-    """Priority-flood(Barnes et al. 2014) + ε: 웅덩이 · 평지를 메워 모든 칸이 가장자리로 흐르게.
-
-    돌려주는 것: (메운 고도, 칸 번호를 처리한 순서 = 낮은 곳부터). 가장자리 칸은 밖으로 흘러 나간다.
-    """
     h, w = dem.shape
     filled = dem.astype("float64").copy()
     done = np.zeros((h, w), dtype=bool)
@@ -111,7 +101,6 @@ def fill_order(dem: np.ndarray, eps: float = 1e-4) -> tuple[np.ndarray, np.ndarr
 
 
 def flow_accumulation_km2(dem: np.ndarray, cs: float) -> np.ndarray:
-    """D8(가장 가파른 낮은 이웃 하나로 흐름) 집수 면적(km², 자기 칸 포함)."""
     h, w = dem.shape
     filled, order = fill_order(dem)
     z = _pad(filled)
@@ -128,9 +117,7 @@ def flow_accumulation_km2(dem: np.ndarray, cs: float) -> np.ndarray:
         target[ok] = (rr * w + cc)[ok]
     tgt = target.ravel().tolist()
     acc = [1.0] * (h * w)
-    for i in order[
-        ::-1
-    ].tolist():  # 높은 곳부터 아래로 넘긴다(낮은 이웃은 먼저 꺼냈으므로 뒤에 처리됨)
+    for i in order[::-1].tolist():
         j = tgt[i]
         if j >= 0:
             acc[j] += acc[i]
@@ -138,7 +125,6 @@ def flow_accumulation_km2(dem: np.ndarray, cs: float) -> np.ndarray:
 
 
 def distance_km(mask: np.ndarray, cs: float) -> np.ndarray:
-    """mask가 참인 칸까지의 거리(km, 칸 중심 사이). mask가 비면 전부 NaN."""
     if not mask.any():
         return np.full(mask.shape, np.nan)
     from scipy import ndimage
@@ -149,7 +135,6 @@ def distance_km(mask: np.ndarray, cs: float) -> np.ndarray:
 def water_distance_km(
     dem: np.ndarray, cs: float, water: np.ndarray | None = None, stream_km2: float = STREAM_KM2
 ) -> tuple[np.ndarray, np.ndarray]:
-    """(수계까지 거리 km, 물길 칸). 수계 = 집수 면적 stream_km2 이상 칸 ∪ water(저수지 · 호수)."""
     streams = flow_accumulation_km2(dem, cs) >= stream_km2
     mask = streams if water is None else (streams | water.astype(bool))
     return distance_km(mask, cs), streams

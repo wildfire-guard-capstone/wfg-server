@@ -1,10 +1,3 @@
-"""바탕 데이터 읽기 → 규칙 엔진 자료형(rules.core).
-
-범위(area, EPSG:5179)에 걸친 것만 읽는다. 다만
-- 시설은 범위에 걸친 시군구와 그 인접 시군구 전부(응급의료기관 · 관서는 이웃 시군 것도 씀)
-- 진화자원 기지는 전부(동원 범위가 시 · 도 · 전국까지 넓음)
-"""
-
 import re
 from collections import defaultdict
 from collections.abc import Sequence
@@ -23,7 +16,6 @@ from rules.core.villages import AdminVillage, Village
 
 IN_AREA = "ST_Intersects({col}, ST_GeomFromText(:wkt, :srid))"
 
-# resource_bases.org_type → 엔진 기지 종류(rules Base.kind)
 BASE_KIND = {
     "forest": "산림청 헬기",
     "local_lease": "지자체 임차헬기",
@@ -40,7 +32,6 @@ def _geom(value: bytes) -> BaseGeometry:
 
 
 def regions(session: Session, area: BaseGeometry) -> tuple[list[Region], list[Region]]:
-    """범위에 걸친 시 · 도와 시 · 군 · 구 경계."""
     rows = session.execute(
         text(
             "SELECT level, name, ST_AsBinary(geom) FROM admin_areas"
@@ -54,7 +45,6 @@ def regions(session: Session, area: BaseGeometry) -> tuple[list[Region], list[Re
 
 
 def neighbors(session: Session, area: BaseGeometry) -> dict[str, list[str]]:
-    """범위에 걸친 시 · 군 · 구 → 인접 시 · 군 · 구 이름(admin_areas.neighbor_ids)."""
     rows = session.execute(
         text(
             "SELECT a.name, b.name FROM admin_areas a"
@@ -70,7 +60,6 @@ def neighbors(session: Session, area: BaseGeometry) -> dict[str, list[str]]:
 
 
 def villages(session: Session, area: BaseGeometry) -> list[Village]:
-    """범위에 걸친 리 — 읍면 · 시군구 이름 · 인구 · 65세 이상 추정(인근 리는 None)."""
     rows = session.execute(
         text(
             "SELECT v.id, v.name, e.name, s.name, ST_AsBinary(v.geom), v.population, v.pop65_est"
@@ -84,7 +73,6 @@ def villages(session: Session, area: BaseGeometry) -> list[Village]:
 
 
 def admin_villages(session: Session, village_ids: Sequence[int]) -> list[AdminVillage]:
-    """리에 딸린 행정리 — 회관 점 · 마을 구역(없으면 None), 리 · 별표 순."""
     if not village_ids:
         return []
     rows = session.execute(
@@ -102,11 +90,6 @@ def admin_villages(session: Session, village_ids: Sequence[int]) -> list[AdminVi
 
 
 def facilities(session: Session, area: BaseGeometry) -> dict[str, list[Place]]:
-    """범위에 걸친 시군구 + 인접 시군구의 시설을 엔진 칸별로.
-
-    칸: vulnerable · shelters · heritage · police · fire_stations · hospitals.
-    hospitals = 응급실 있는 곳(attrs.emergency) — 병원 · 요양병원 등 종류와 상관없이.
-    """
     rows = session.execute(
         text(
             "WITH near AS (SELECT id, neighbor_ids FROM admin_areas"
@@ -151,25 +134,21 @@ def facilities(session: Session, area: BaseGeometry) -> dict[str, list[Place]]:
 
 
 def junction_kind(name: str) -> str:
-    """나들목(IC) / 분기점(JC)."""
     return "JC" if "분기점" in name or "JC" in name.upper() else "IC"
 
 
 def voltage_kv(value: str | None) -> int | None:
-    """OSM voltage(V, 「154000;22900」처럼 여러 개) → 가장 높은 kV."""
     numbers = [int(n) for n in re.findall(r"\d+", value or "")]
     return max(numbers) // 1000 if numbers else None
 
 
 def substation_kind(attrs: dict[str, Any]) -> str:
-    """변전소 / 발전소 종류(태양광은 엔진이 보호대상에서 뺌)."""
     if attrs.get("type") == "substation":
         return "변전소"
     return "태양광" if attrs.get("source") == "solar" else "발전소"
 
 
 def map_features(session: Session, area: BaseGeometry, house_area: BaseGeometry) -> dict[str, Any]:
-    """범위 안 도로 · 나들목 · 송전선 · 변전소, `house_area` 안 주택 점(2만여 개라 좁게)."""
     rows = session.execute(
         text(
             "SELECT id, kind, name, ST_AsBinary(geom), attrs FROM map_features"
@@ -207,7 +186,6 @@ def map_features(session: Session, area: BaseGeometry, house_area: BaseGeometry)
 
 
 def bases(session: Session, incident_id: int) -> list[Base]:
-    """진화자원 기지 전부 — 부를 수 있는(대기) 대수와 이 산불에 투입된 대수(자원 연결)."""
     rows = session.execute(
         text(
             "SELECT b.id, b.name, b.org_type, ST_AsBinary(b.geom), s.name, d.name,"
@@ -248,8 +226,6 @@ def bases(session: Session, incident_id: int) -> list[Base]:
 
 
 def known_names(session: Session) -> set[str]:
-    """바탕 데이터의 고유 이름(리 · 행정리 · 읍면동 · 시군구 · 시설 · 기지, 두 글자 이상) —
-    에이전트 작성기가 제안 문장에 나온 이름이 판정 · 근거에 있는지 검사할 때 쓴다."""
     rows = session.execute(
         text(
             "SELECT name FROM villages"

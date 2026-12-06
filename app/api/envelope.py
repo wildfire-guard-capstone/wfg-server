@@ -1,5 +1,3 @@
-"""성공 응답 `{data, meta}`와 목록 `Page`, 요청 id."""
-
 import uuid
 from typing import Any
 
@@ -27,13 +25,10 @@ def request_id(request: Request) -> str:
 
 
 def ok(request: Request, data: Any) -> dict[str, Any]:
-    """`{data, meta}`. 라우터는 response_model=Envelope[...]과 함께 쓴다."""
     return {"data": data, "meta": {"request_id": request_id(request)}}
 
 
 def add_request_id(app: FastAPI) -> None:
-    """요청마다 id를 붙여 응답 meta와 `X-Request-ID` 헤더로 돌려준다(오류 추적용)."""
-
     @app.middleware("http")
     async def _request_id(request: Request, call_next):
         rid = f"req-{uuid.uuid4().hex[:16]}"

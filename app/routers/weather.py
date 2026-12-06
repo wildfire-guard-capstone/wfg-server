@@ -1,6 +1,3 @@
-"""지금 날씨. 산불 상세와 따로 둔다 — 기상청이 느리거나 죽어도
-산불 상세는 영향받지 않게."""
-
 import logging
 from datetime import datetime
 

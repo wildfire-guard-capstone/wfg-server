@@ -1,5 +1,3 @@
-"""이벤트 로그(읽기 전용)."""
-
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, Query, Request

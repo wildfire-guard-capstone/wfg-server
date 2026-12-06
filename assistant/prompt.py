@@ -1,14 +1,4 @@
 # ruff: noqa: E501
-"""어시스턴트 프롬프트 · JSON 스키마 네 가지.
-
-1. 입력 구분(INTENT) — 규칙으로 가르지 못한 입력만
-2. 도구 고르기(PLAN) — 질문 → route + 도구 호출 목록
-3. 답변 쓰기(ANSWER) — 도구 결과(상황 값 D번호 · 근거 문서 번호)만으로 문장마다 출처를 달아 답함
-4. 정정 해석(CORRECTION) — 자유 문장 → 정정 가능 항목 목록
-
-모두 vLLM json_schema로 형식을 묶는다(agent.clients.LLM.chat, 추론 모드 끔).
-"""
-
 import json
 from typing import Any
 
@@ -20,7 +10,6 @@ MAX_CALLS = 4
 MAX_SENTENCES = 5
 CHUNK_CHARS = 700
 
-# 1. 입력 구분
 
 INTENT_SYSTEM = """산불 대응 시스템의 AI 어시스턴트 입력을 구분합니다.
 - QUESTION: 무엇을 묻는 말. 예) 「괴산리 대피 언제까지 해야 해?」 「헬기 몇 대 투입됐어」 「2단계 기준이 뭐야」 「괴산리 대피 완료됐나?」
@@ -42,8 +31,6 @@ def intent_messages(text: str) -> list[dict[str, str]]:
     ]
 
 
-# 2. 도구 고르기
-
 PLAN_SYSTEM = """당신은 산불 대응 AI 어시스턴트의 도구 선택기입니다. 통합지휘권자의 질문에 답하는 데 필요한 도구를 고릅니다. 답은 쓰지 않습니다.
 
 - route: STATUS(지금 상황 값을 묻는 질문: 면적 · 단계 · 기상 · 자원 · 마을 · 대피소 · 시설 등), PROPOSAL(제안서의 제안 내용 · 판정 이유를 묻는 질문), REGULATION(법령 · 매뉴얼의 기준 · 절차 · 권한을 묻는 질문), OUT_OF_SCOPE(산불 대응과 상관없는 질문).
@@ -60,8 +47,6 @@ PLAN_SYSTEM = """당신은 산불 대응 AI 어시스턴트의 도구 선택기�
   「누가 · 어디로 · 언제」가 이번 상황의 사람 · 장소 · 시각을 묻는 것이면 규정이 아니라 값입니다.
   [지정 항목]이 있으면 「이 항목 · 이거 · 여기」는 그 항목을 가리킵니다."""
 
-# 묻는 것(답의 꼴): 도구 선택 호출에 칸 하나로 함께 받는다.
-# 받을 자료는 정하지 않는다(그건 도구 · 지정 항목이 정함) — 꼴을 잘못 골라도 틀린 사실이 들어가지 않게.
 ASKS = ("값", "이유", "할 일", "규정", "확인")
 ASK_FORM = {
     "값": "물은 값을 첫 문장에 답합니다. 묻지 않은 제안 문장(「~하십시오」)은 옮기지 않습니다.",
@@ -100,7 +85,6 @@ def plan_messages(
 
 
 def plan_schema() -> dict[str, Any]:
-    """ask를 맨 앞에(묻는 것을 먼저 정하고 도구를 고른다)."""
     return {
         "type": "object",
         "properties": {
@@ -123,8 +107,6 @@ def plan_schema() -> dict[str, Any]:
         "required": ["ask", "route", "calls"],
     }
 
-
-# 3. 답변 쓰기
 
 ANSWER_SYSTEM = """당신은 산불 현장의 통합지휘권자({reader})를 돕는 AI 어시스턴트입니다. 질문에 [상황 값]과 [근거 문서]만 써서 짧고 정확하게 답합니다.
 
@@ -220,7 +202,7 @@ def answer_schema(n_facts: int, n_chunks: int) -> dict[str, Any]:
     return {
         "type": "object",
         "properties": {
-            "sentences": {  # 자료가 있으면 1개 이상(묻는 값이 없다고 아는 값까지 비우지 않게)
+            "sentences": {
                 "type": "array",
                 "minItems": 1 if n_facts or n_chunks else 0,
                 "maxItems": MAX_SENTENCES,
@@ -246,8 +228,6 @@ def answer_retry(errors: list[str], sentences: list[dict[str, Any]]) -> dict[str
         + (f"\n\n[직전 답]\n{shown}" if shown else ""),
     }
 
-
-# 4. 정정 해석
 
 CORRECTION_KINDS = [
     "evacuated",
@@ -356,7 +336,6 @@ def correction_schema(villages: list[str], emds: list[str]) -> dict[str, Any]:
 
 
 def loads(raw: str) -> dict[str, Any]:
-    """LLM 답 → JSON. 추론 글(… </think>)이 앞에 붙어 있으면 뗀다."""
     body = (raw or "").split("</think>")[-1].strip()
     if body.startswith("```"):
         body = body.strip("`").removeprefix("json").strip()

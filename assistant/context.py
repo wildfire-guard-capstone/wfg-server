@@ -1,17 +1,8 @@
-# ruff: noqa: E501
-"""어시스턴트가 보는 것 하나(`Context`): 산불 · 지금 상황 · 보고 있는 제안서(엔진 묶음 + 항목) ·
-직전 제안서 · 최근 정정 · 마을 목록.
-
-앱은 DB에서(app/services/assistant.py), 데모는 의성 데모 결과 폴더에서(`from_round`) 만든다.
-값은 DB에 저장된 모양 그대로다(proposals.context = 엔진 묶음, proposal_items = 에이전트 결과).
-"""
-
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-# incidents.situation.deployed 키 ↔ 엔진 라벨(app/repositories/engine_inputs.DEPLOYED_LABELS와 같음)
 DEPLOYED_LABELS: dict[str, dict[str, str]] = {
     "helicopter": {
         "forest": "산림청",
@@ -19,7 +10,7 @@ DEPLOYED_LABELS: dict[str, dict[str, str]] = {
         "fire": "소방",
         "military": "군",
         "police": "경찰",
-        "unknown": "미상",  # 기관을 모르는 헬기(합계만 받은 보고 · 정정)
+        "unknown": "미상",
     },
     "crew": {
         "special_crew": "진화대",
@@ -31,13 +22,10 @@ DEPLOYED_LABELS: dict[str, dict[str, str]] = {
     },
     "vehicle": {"forest_vehicle": "지휘·진화차", "fire_truck": "소방차", "other": "기타"},
 }
-# 기관을 모르는 투입 수를 두는 칸(헬기 미상, 인력 · 차량 기타). 합계가 기관 칸 합보다 크면 그 차이도
-# 이 칸 몫이다(엔진 입력 engine_inputs.deployed_of와 같은 규칙).
 UNSPECIFIED = {"helicopter": "unknown", "crew": "other", "vehicle": "other"}
 
 
 def slot_value(g: dict[str, Any], group: str, key: str) -> int:
-    """situation.deployed.<group>의 칸 값(key = total 또는 기관 칸). 미상 · 기타 칸은 남는 몫을 더한다."""
     known = sum(int(v) for k, v in g.items() if k != "total")
     total = int(g.get("total", known))
     if key == "total":
@@ -48,7 +36,6 @@ def slot_value(g: dict[str, Any], group: str, key: str) -> int:
 
 GROUP_NAMES = {"helicopter": "헬기", "vehicle": "차량", "crew": "인력"}
 GROUP_UNITS = {"helicopter": "대", "vehicle": "대", "crew": "명"}
-# 규칙 엔진 항목 이름(rules.items.*.NAME)과 같게 둔다(E4 = 대피소 + 도로, E5 = 재난문자, E6 = 기관 요청).
 ITEM_NAMES = {
     "S1": "대응단계 판단·격상 검토·지휘권 인계",
     "S2": "진화 우선지역·보호대상·시설 보호",
@@ -67,21 +54,17 @@ ITEM_NAMES = {
 
 @dataclass
 class Context:
-    """질문 하나에 답할 때 쓰는 자료 전부. 없는 것은 빈 값(예측 전이면 proposal None · bundles {})."""
-
-    incident: dict[str, Any]  # id · name · sigungu · emd · address · status(진행 중 · 종료) · …
-    reader: str  # 읽는 사람(통합지휘권자 직위, 예: 의성군수)
-    situation: dict[str, Any] = field(default_factory=dict)  # incidents.situation(지금 값)
-    proposal: dict[str, Any] | None = None  # id · version · trigger · created_at · base_at
-    bundles: dict[str, Any] = field(default_factory=dict)  # proposals.context(엔진 묶음)
-    items: list[dict[str, Any]] = field(default_factory=list)  # proposal_items 행
-    previous: dict[str, Any] | None = None  # 직전 제안서: version · items[{item_code, …}]
-    corrections: list[dict[str, Any]] = field(default_factory=list)  # 최근 정정(새것 먼저)
-    villages: list[dict[str, Any]] = field(default_factory=list)  # 정정 대상: id · name · emd
-    capacity: dict[str, int] = field(
-        default_factory=dict
-    )  # 투입 칸(helicopter.forest 등) 상한, 모르면 없음
-    revision: str = "rev-0"  # 상황 버전(정정할 때마다 바뀜)
+    incident: dict[str, Any]
+    reader: str
+    situation: dict[str, Any] = field(default_factory=dict)
+    proposal: dict[str, Any] | None = None
+    bundles: dict[str, Any] = field(default_factory=dict)
+    items: list[dict[str, Any]] = field(default_factory=list)
+    previous: dict[str, Any] | None = None
+    corrections: list[dict[str, Any]] = field(default_factory=list)
+    villages: list[dict[str, Any]] = field(default_factory=list)
+    capacity: dict[str, int] = field(default_factory=dict)
+    revision: str = "rev-0"
 
     @property
     def ended(self) -> bool:
@@ -99,7 +82,6 @@ class Context:
         return [i["item_code"] for i in self.items]
 
     def chunk(self, chunk_id: str) -> dict[str, Any] | None:
-        """제안서 항목이 인용한 원문 가운데 하나(근거 서버 없이 찾음)."""
         for item in self.items:
             for c in item.get("evidence") or []:
                 if c.get("chunk_id") == chunk_id:
@@ -107,12 +89,10 @@ class Context:
         return None
 
     def zone_villages(self) -> list[dict[str, Any]]:
-        """엔진 묶음의 마을(이미 닿음 · 5시간 · 8시간), 닿는 순."""
         v = self.bundles.get("villages") or {}
         return [x for zone in ("burning", "p5", "p8") for x in v.get(zone) or []]
 
     def village_field(self, village_id: Any) -> dict[str, Any]:
-        """마을 현장 입력: 지금 상황(정정 반영)이 먼저, 없으면 제안서 당시 값."""
         live = (self.situation.get("villages") or {}).get(str(village_id))
         if live is not None:
             return live
@@ -120,9 +100,6 @@ class Context:
             if str(v.get("id")) == str(village_id):
                 return v.get("field") or {}
         return {}
-
-
-# 결과 폴더에서
 
 
 def _load(path: Path) -> Any:
@@ -134,7 +111,6 @@ def paragraphs(sections: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def item_row(written: dict[str, Any], engine_item: dict[str, Any]) -> dict[str, Any]:
-    """에이전트 결과 + 엔진 항목 → proposal_items 행 모양(repositories/proposals.save_proposal과 같음)."""
     paras = paragraphs(written.get("sections") or [])
     order = ["즉시", "대기", "협의", "요청"]
     cats = {p.get("category") for p in paras}
@@ -151,7 +127,6 @@ def item_row(written: dict[str, Any], engine_item: dict[str, Any]) -> dict[str, 
 
 
 def situation_from_bundles(bundles: dict[str, Any]) -> dict[str, Any]:
-    """엔진 묶음 → incidents.situation 모양(데모용: DB가 없을 때 제안서 당시 값을 지금 값으로)."""
     out: dict[str, Any] = {"villages": {}}
     for v in (bundles.get("villages") or {}).get("burning", []) + (
         (bundles.get("villages") or {}).get("p5", [])
@@ -175,7 +150,6 @@ def situation_from_bundles(bundles: dict[str, Any]) -> dict[str, Any]:
 
 
 def from_round(round_dir: str | Path, villages: list[dict[str, Any]] | None = None) -> Context:
-    """결과 폴더(round_k: 02_rules/llm_input.json + 05_output/proposal.json)."""
     d = Path(round_dir)
     llm_input = _load(d / "02_rules" / "llm_input.json")
     written = _load(d / "05_output" / "proposal.json")

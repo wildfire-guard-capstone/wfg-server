@@ -1,5 +1,3 @@
-"""목록 커서: 마지막 정렬 키를 담은 불투명 문자열. 같은 필터에서만 다시 쓴다."""
-
 import base64
 import json
 from collections.abc import Callable, Sequence
@@ -19,7 +17,6 @@ def encode_cursor(*keys: Any) -> str:
 
 
 def decode_cursor(cursor: str | None, n: int) -> list[Any] | None:
-    """커서 → 정렬 키 n개. 없으면 None, 깨졌으면 422."""
     if not cursor:
         return None
     try:
@@ -37,7 +34,6 @@ def decode_cursor(cursor: str | None, n: int) -> list[Any] | None:
 
 
 def cut[T](rows: Sequence[T], limit: int, key: Callable[[T], tuple[Any, ...]]):
-    """limit + 1개를 읽어 온 행 → (이번 쪽, next_cursor, has_more)."""
     has_more = len(rows) > limit
     items = list(rows[:limit])
     next_cursor = encode_cursor(*key(items[-1])) if has_more and items else None

@@ -1,7 +1,3 @@
-"""「변경」 판단 — 버전 목록 changed_count · 제안서 change_type · 버전 비교 ·
-저장 이벤트가 같이 쓴다.
-"""
-
 import json
 import re
 from collections import Counter
@@ -13,12 +9,9 @@ from rules.items import e1, e2, e3, e4, e5, e6, s1, s2, s3, s4, s5, s6
 from rules.items.requests import ROW_KEYS
 
 ITEM_NAMES = {m.ID: m.NAME for m in (s1, s2, s3, s4, s5, s6, e1, e2, e3, e4, e5, e6)}
-CODES = list(ITEM_NAMES)  # S1 → S6, E1 → E6
-CHANGED = ("CHANGED", "NEW", "REMOVED")  # 「바뀐 항목」으로 세는 것
-# 요청 표(S6 · E6) 줄을 칸으로 펼치는 순서 = 표 머리(HEAD) 순서
+CODES = list(ITEM_NAMES)
+CHANGED = ("CHANGED", "NEW", "REMOVED")
 TABLE_KEYS = ROW_KEYS
-# 「직전 버전 대비」 표기(S1 판정 · 상황 문장, E5 판정): 값이 아니라 비교 기준이 옮겨 간 것
-# → 비교할 때만 지운다
 RELATIVE = re.compile(
     r", 직전 [^)·]+|\s*직전 회차 .+?에서 (?:올랐|내려갔)습니다\.|\s*/ 바뀐 곳: .*$"
 )
@@ -43,12 +36,10 @@ def paragraphs(sections: Sections) -> list[dict[str, Any]]:
 
 
 def facts(sections: Sections) -> list[dict[str, Any]]:
-    """상황 · 상태 · 판단 블록(LLM이 쓴 글이라 표현만 바뀐 것으로 본다)."""
     return [b for s in sections for b in s.get("blocks", []) if b.get("type") == "fact"]
 
 
 def llm_texts(sections: Sections) -> list[str]:
-    """소제목 형식의 핵심 판단 근거(reason) · 판단 근거(basis) 문장."""
     out = []
     for s in sections:
         for b in s.get("blocks", []):
@@ -64,8 +55,6 @@ def table_row(row: dict[str, Any]) -> list[Any]:
 
 
 def rows_of(sections: Sections) -> list[str]:
-    """목록 · 표 · ※ 줄을 글 한 줄씩(굵게 표기 뺌).
-    제안 문단에 붙은 자세한 자료(details)도 센다."""
     out = []
     for s in sections:
         blocks = [
@@ -74,9 +63,7 @@ def rows_of(sections: Sections) -> list[str]:
             for d in [
                 b,
                 *(b.get("details") or [] if b.get("type") == "paragraph" else []),
-                *(
-                    b.get("blocks") or [] if b.get("type") == "detail" else []
-                ),  # 소제목의 자세히 보기
+                *(b.get("blocks") or [] if b.get("type") == "detail" else []),
             ]
         ]
         for b in blocks:
@@ -93,7 +80,6 @@ def rows_of(sections: Sections) -> list[str]:
 
 
 def category_code(c: Any) -> str:
-    """구분 → 영문 코드. ItemCategory · 한글(문단의 「즉시」) 둘 다 받는다."""
     if isinstance(c, ItemCategory):
         return c.name
     return ItemCategory(c).name if c in CATEGORY_VALUES else c
@@ -104,7 +90,6 @@ def _codes(item: Item) -> list[str]:
 
 
 def _engine_side(item: Item) -> tuple[Any, ...]:
-    """「변경」을 가르는 값: LLM 할 일 문장을 뺀 전부."""
     ps = paragraphs(item.sections)
     return (
         norm(item.detail.get("finding")),
@@ -115,13 +100,10 @@ def _engine_side(item: Item) -> tuple[Any, ...]:
     )
 
 
-# 「직전 대비」와 보고 시각: 값이 아니라 견주는 기준 · 때
 RELATIVE_KEYS = {"prev", "change", "reported_at"}
 
 
 def _facts(item: Item) -> str:
-    """규칙 엔진 값(저장 전 · 뒤의 꼴이 같게 JSON 글로)."""
-
     def strip(o: Any) -> Any:
         if isinstance(o, dict):
             return {k: strip(v) for k, v in o.items() if k not in RELATIVE_KEYS}
@@ -131,7 +113,6 @@ def _facts(item: Item) -> str:
 
 
 def change_of(before: Item | None, after: Item | None) -> str | None:
-    """CHANGED · NEW · REMOVED · WORDING_ONLY · SAME. 둘 다 없으면(해당 없음) None."""
     if before is None and after is None:
         return None
     if before is None:
@@ -143,7 +124,7 @@ def change_of(before: Item | None, after: Item | None) -> str | None:
     bodies = [
         [p.get("body") for p in paragraphs(i.sections)]
         + [f.get("text") for f in facts(i.sections)]
-        + llm_texts(i.sections)  # 핵심 판단 근거 · 판단 근거도 LLM 글(표현만 바뀐 것)
+        + llm_texts(i.sections)
         for i in (before, after)
     ]
     if bodies[0] == bodies[1]:
@@ -152,7 +133,6 @@ def change_of(before: Item | None, after: Item | None) -> str | None:
 
 
 def changes(before: Sequence[Item], after: Sequence[Item]) -> dict[str, str]:
-    """두 버전의 항목 → {코드: 판단}(둘 다 해당 없음인 코드는 뺌), S1 → E6 순서."""
     a = {i.item_code: i for i in before}
     b = {i.item_code: i for i in after}
     out = {code: change_of(a.get(code), b.get(code)) for code in CODES}
@@ -164,7 +144,6 @@ def changed_count(before: Sequence[Item], after: Sequence[Item]) -> int:
 
 
 def _pairs(a: Item | None, b: Item | None) -> list[tuple[dict | None, dict | None]]:
-    """주제로 짝 — 같은 주제 여러 문단은 순서대로. 주제 없는 문단은 같은 문장끼리만 짝."""
     pa = paragraphs(a.sections) if a else []
     pb = paragraphs(b.sections) if b else []
     out: list[tuple[dict | None, dict | None]] = []
@@ -188,7 +167,6 @@ def _side(p: dict[str, Any] | None) -> dict[str, Any] | None:
 
 
 def item_diff(a: Item | None, b: Item | None, change: str) -> dict[str, Any]:
-    """바뀐 항목 하나(items[]): 판정 한 줄 · 바뀐 제안 · 목록/표 줄 · 실패 안내."""
     fa = a.detail.get("finding") if a else None
     fb = b.detail.get("finding") if b else None
     ra = Counter(rows_of(a.sections)) if a else Counter()

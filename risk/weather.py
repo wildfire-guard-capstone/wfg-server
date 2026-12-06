@@ -1,5 +1,3 @@
-"""매번 바뀌는 값 8개(기상 7 + 연료 수분함량): 시간별 값 → P5 위 등급."""
-
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -11,13 +9,13 @@ from risk.criteria import grade
 from risk.overlap import Grid, Weights, grid_weights, weighted_mean
 
 HOURS = (0, 1, 2, 3, 4, 5)
-RAIN_HOURS = (1, 2, 3, 4, 5)  # 1시간 강수는 그 시각까지 1시간 동안 내린 양 → (0시, 5시간 뒤]
+RAIN_HOURS = (1, 2, 3, 4, 5)
 MODES = ("mean_0_5", "at_p5")
 
 
 @dataclass(frozen=True)
 class GridField:
-    values: np.ndarray  # (h, w), NaN = 값 없음
+    values: np.ndarray
     grid: Grid
 
 
@@ -27,9 +25,9 @@ Field = float | GridField | None
 @dataclass(frozen=True)
 class Summary:
     grade: float | None
-    value: float | None  # 화면용 대표값(평균 또는 합)
+    value: float | None
     hours: tuple[int, ...]
-    detail: list  # 시각별 (시간, 값, 등급)
+    detail: list
 
 
 class _WeightCache:
@@ -70,26 +68,20 @@ def _sum_fields(fields: Sequence[Field]) -> Field:
 def summarize(
     key: str, by_hour: dict[int, Field], geom: BaseGeometry, mode: str = "mean_0_5", wc=None
 ) -> Summary:
-    """시각별 값(0시 뒤 몇 시간 → 값) → P5 위 등급 하나.
-
-    1. 강수량: P5 기간 강수 합(mean_0_5) 또는 5시간 뒤 1시간 값(at_p5) → 등급
-    2. 그 밖: 시각마다 등급(격자면 면적 가중) → 6개 시각 평균(mean_0_5) 또는 5시간 뒤 하나(at_p5)
-    3. 한 시각이라도 값이 없으면 그 변수는 값 없음(빈 시각을 메우지 않는다, rules와 같음)
-    """
     if mode not in MODES:
         raise ValueError(f"mode는 {MODES} 중 하나")
     wc = wc or _WeightCache(geom)
-    if key == "precip":  # 1
+    if key == "precip":
         hours = RAIN_HOURS if mode == "mean_0_5" else (5,)
         total = _sum_fields([by_hour.get(h) for h in hours])
         g, v = _field_grade(key, total, wc)
         return Summary(g, v, hours, [(hours, v, g)])
-    hours = HOURS if mode == "mean_0_5" else (5,)  # 2
+    hours = HOURS if mode == "mean_0_5" else (5,)
     detail = []
     for h in hours:
         g, v = _field_grade(key, by_hour.get(h), wc)
         detail.append((h, v, g))
-    if any(g is None for _, _, g in detail):  # 3
+    if any(g is None for _, _, g in detail):
         return Summary(None, None, hours, detail)
     gs = [g for _, _, g in detail]
     vs = [v for _, v, _ in detail]
@@ -97,16 +89,11 @@ def summarize(
 
 
 def summarize_once(key: str, f: Field, geom: BaseGeometry, wc=None) -> Summary:
-    """시각이 하나뿐인 값(7일 누적 강수량)."""
     g, v = _field_grade(key, f, wc or _WeightCache(geom))
     return Summary(g, v, (0,), [(0, v, g)])
 
 
-# 연료 수분(1시간 고사연료): ELMFIRE 입력 step5_weather.py와 같은 식(m1 격자가 없을 때)
-
-
 def emc_simard(temp_c: float, rh_pct: float) -> float:
-    """평형함수율(%, Simard 1968 · NFDRS). 기온은 ℉로 바꿔 넣는다."""
     tf = temp_c * 9 / 5 + 32
     h = rh_pct
     if h < 10:
@@ -119,17 +106,11 @@ def emc_simard(temp_c: float, rh_pct: float) -> float:
 def dead_fuel_moisture(
     temps: Sequence[float], rhs: Sequence[float], rains: Sequence[float], tau_h: float = 1.0
 ) -> list[float]:
-    """시간별 기온 · 습도 · 강수 → 고사연료 수분(%) 시계열. 1시간 연료는 tau_h = 1.
-
-    1. 평형함수율 E를 1 ~ 35%로 자르고, 시간당 0.5 mm 이상 비가 오면 35%
-    2. m(t) = E(t) + (m(t−1) − E(t)) × exp(−1 / τ), 첫 값 = E(0)
-    3. 2 ~ 35%로 자른다
-    """
-    e = [min(max(emc_simard(t, h), 1.0), 35.0) for t, h in zip(temps, rhs, strict=True)]  # 1
+    e = [min(max(emc_simard(t, h), 1.0), 35.0) for t, h in zip(temps, rhs, strict=True)]
     e = [35.0 if r >= 0.5 else x for x, r in zip(e, rains, strict=True)]
     k = math.exp(-1.0 / tau_h)
     out, m = [], e[0]
-    for x in e:  # 2
+    for x in e:
         m = x + (m - x) * k
-        out.append(min(max(m, 2.0), 35.0))  # 3
+        out.append(min(max(m, 2.0), 35.0))
     return out

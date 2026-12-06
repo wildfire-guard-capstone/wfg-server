@@ -1,6 +1,3 @@
-"""계정 목록 · 발급 · 변경 · 회수 · 비밀번호 재발급 ·
-잠금 해제(전산 관리자)."""
-
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Query, Request, Response
@@ -77,7 +74,6 @@ def issue_user(body: UserCreateIn, request: Request, admin: Admin, db: Db):
 
 
 def _not_self(admin_id: int, user_id: int, what: str) -> None:
-    """자기 계정의 역할을 바꾸거나 회수하면 관리 화면에 다시 들어올 수 없다."""
     if admin_id == user_id:
         raise ApiError(409, "SELF_MODIFICATION", f"자기 계정은 {what} 수 없습니다.")
 

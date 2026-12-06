@@ -1,13 +1,3 @@
-"""기상청 단기예보 조회서비스(공공데이터포털 VilageFcstInfoService_2.0)로 운영 기상을 받는다.
-
-9시간을 세 API로 채운다.
-- 이미 지난 정시(정시 자료는 40분쯤 나옴) = 초단기실황(관측)
-- 그 뒤 = 초단기예보(매시 30분 발표, 6시간) → 모자라면 단기예보(02 · 05 · … · 23시 발표)
-`issued_at` = 쓴 예보의 발표 시각(초단기예보 우선). 하루 넘게 지난 시각은 받을 수 없다(과거는 asos).
-
-키(DATA_GO_KR_API_KEY)는 주소에만 넣고 오류 · 기록에 남기지 않는다.
-"""
-
 import json
 import math
 import re
@@ -22,12 +12,11 @@ from typing import Any
 from app.weather.base import KST, Weather, WeatherRequest, WeatherUnavailable, hour, hour_slots
 
 BASE = "http://apis.data.go.kr/1360000/VilageFcstInfoService_2.0"
-VILLAGE_HOURS = (2, 5, 8, 11, 14, 17, 20, 23)  # 단기예보 발표 시각
+VILLAGE_HOURS = (2, 5, 8, 11, 14, 17, 20, 23)
 Items = list[dict[str, Any]]
 
 
 def grid(lat: float, lon: float) -> tuple[int, int]:
-    """위경도 → 기상청 5 km 격자(nx, ny). 기상청 LCC 변환식(격자 5 km, 기준 38N 126E)."""
     re_, grid_km, slat1, slat2, olon, olat, xo, yo = 6371.00877, 5.0, 30, 60, 126, 38, 43, 136
     d = math.pi / 180
     r = re_ / grid_km
@@ -46,8 +35,6 @@ def grid(lat: float, lon: float) -> tuple[int, int]:
 
 
 def precip_mm(value: Any) -> float:
-    """강수 값 → mm. 예보는 글로 온다: 「강수없음」 0 · 「1mm 미만」 0.5(가운데) ·
-    「30.0~50.0mm」 40 · 「50.0mm 이상」 50 · 「6.0mm」 6."""
     text = str(value).strip()
     if text in ("", "-", "강수없음"):
         return 0.0
@@ -67,9 +54,9 @@ def _get(op: str, params: dict[str, Any], service_key: str) -> Items:
     try:
         with urllib.request.urlopen(f"{BASE}/{op}?serviceKey={key}&{query}", timeout=15) as r:
             raw = r.read().decode("utf-8")
-    except (urllib.error.URLError, TimeoutError) as e:  # 주소(키 포함)를 남기지 않는다
+    except (urllib.error.URLError, TimeoutError) as e:
         raise WeatherUnavailable(f"기상청 연결 실패({op}): {type(e).__name__}") from None
-    if raw.lstrip().startswith("<"):  # 키 · 신청 오류는 XML로 온다
+    if raw.lstrip().startswith("<"):
         msg = re.findall(r"<(?:returnAuthMsg|resultMsg|errMsg)>([^<]*)<", raw)
         raise WeatherUnavailable(f"기상청 응답 오류({op}): {msg}")
     body = json.loads(raw)["response"]
@@ -83,7 +70,6 @@ def _floor_hour(t: datetime) -> datetime:
 
 
 def latest_observed_hour(now: datetime) -> datetime:
-    """지금 받을 수 있는 가장 최근 관측 정시(정시 자료는 40분쯤 나온다)."""
     return _floor_hour(now.astimezone(KST) - timedelta(minutes=40))
 
 
@@ -96,7 +82,6 @@ def _by_time(items: Items) -> dict[datetime, dict[str, str]]:
 
 
 def _village_base(now: datetime) -> datetime:
-    """가장 최근 단기예보 발표 시각(발표 10분 뒤부터 받음)."""
     t = now - timedelta(minutes=10)
     for back in range(0, 25):
         cand = _floor_hour(t) - timedelta(hours=back)
@@ -117,7 +102,6 @@ class KmaForecast:
         return self.get(op, params, self.service_key)
 
     def observation(self, site: tuple[float, float], at: datetime) -> dict[str, float]:
-        """한 정시의 초단기실황(관측) 하나 — 풍향 · 풍속 · 기온 · 습도 · 강수."""
         nx, ny = grid(*site)
         o = {i["category"]: i["obsrValue"] for i in self._call("getUltraSrtNcst", at, nx, ny)}
         return {
@@ -129,7 +113,6 @@ class KmaForecast:
         }
 
     def fetch(self, request: WeatherRequest) -> Weather:
-        """1. 지난 정시 = 초단기실황 2. 나머지 = 초단기예보 → 단기예보 3. 하나라도 비면 실패."""
         slots = hour_slots(request.base_at)
         now = self.now().astimezone(KST)
         if slots[0] < now - timedelta(hours=23):
@@ -138,11 +121,11 @@ class KmaForecast:
             )
         nx, ny = grid(*request.site)
         hours: dict[datetime, dict[str, Any]] = {}
-        for t in (t for t in slots if t <= latest_observed_hour(now)):  # 1
+        for t in (t for t in slots if t <= latest_observed_hour(now)):
             o = self.observation(request.site, t)
             hours[t] = hour(t, "관측", **o)
         issued = None
-        if rest := [t for t in slots if t not in hours]:  # 2
+        if rest := [t for t in slots if t not in hours]:
             ultra = _floor_hour(now - timedelta(minutes=45)).replace(minute=30)
             u = _by_time(self._call("getUltraSrtFcst", ultra, nx, ny))
             for t in (t for t in rest if t in u):
@@ -160,7 +143,7 @@ class KmaForecast:
                     t, "예보", v["VEC"], v["WSD"], v["TMP"], v["REH"], precip_mm(v["PCP"])
                 )
                 issued = issued or village
-        if missing := [t for t in slots if t not in hours]:  # 3
+        if missing := [t for t in slots if t not in hours]:
             raise WeatherUnavailable(f"기상청 자료에 없는 시각: {[f'{t:%H:%M}' for t in missing]}")
         return {
             "source": "KMA_FORECAST",

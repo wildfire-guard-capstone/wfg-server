@@ -1,7 +1,4 @@
 # ruff: noqa: E501
-"""질의응답 · 정정 확인안, 질의응답 이력, 정정 저장, 정정 이력,
-정정 미반영 제안 재생성. 모두 통합지휘권자만."""
-
 from typing import Annotated, Any
 
 from fastapi import APIRouter, BackgroundTasks, Header, Request

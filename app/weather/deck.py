@@ -1,5 +1,3 @@
-"""시연 기상: 덱에 든 의성 관측 기상 → ELMFIRE 기상 입력(PREDICTOR_WEATHER_FIELD=deck)."""
-
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -21,7 +19,6 @@ MS_PER_MPH = 0.44704
 
 
 def deck_start(namelist: str) -> datetime:
-    """덱 기상 밴드 1의 시각(한국 시간): CURRENT_YEAR 1월 1일 0시 + HOUR_OF_YEAR시간."""
     year = int(float(namelist_value(namelist, "CURRENT_YEAR")))
     hour = int(float(namelist_value(namelist, "HOUR_OF_YEAR")))
     return datetime(year, 1, 1, tzinfo=KST) + timedelta(hours=hour)
@@ -29,10 +26,8 @@ def deck_start(namelist: str) -> datetime:
 
 @dataclass(frozen=True)
 class DeckWeather:
-    """ELMFIRE 기상 입력의 시연 출처(deck). 기온 · 습도 · 강수는 서버가 받은 기상에서 가져온다."""
-
     deck: Path
-    mean_raster: str = "ws"  # 시간평균 풍속 래스터(규칙 엔진용) — 저장 · 판정의 평균풍속
+    mean_raster: str = "ws"
     name: str = "deck"
     uses_server_weather: bool = True
 
@@ -45,18 +40,12 @@ class DeckWeather:
             return r.read(bands).astype("float32")
 
     def build(self, request: ElmfireWeatherRequest) -> ElmfireWeatherInput:
-        """화선 시각 → 덱 9밴드 + 발화점 칸 9시간.
-
-        1. 덱 기상 시작 시각 · 밴드 수로 화선 시각을 내린 정시가 덱 안인지 본다(밖이면 503)
-        2. ELMFIRE 격자 5개를 9밴드 잘라 읽는다
-        3. 발화점 칸: 바람은 덱, 기온 · 습도 · 강수는 서버 기상(같은 9시각이어야 한다)
-        """
         import rasterio
 
         namelist = (Path(self.deck) / "elmfire.data").read_text(encoding="utf-8")
         files = {k: namelist_value(namelist, key) for k, key in NAMELIST_KEYS.items()}
         start, t0 = deck_start(namelist), floor_hour(request.base_at)
-        with rasterio.open(Path(self.deck) / "inputs" / f"{files['ws']}.tif") as r:  # 1
+        with rasterio.open(Path(self.deck) / "inputs" / f"{files['ws']}.tif") as r:
             n = r.count
         offset = (t0 - start).total_seconds() / 3600
         if offset != int(offset) or not 0 <= offset <= n - (HOURS + 1):
@@ -66,15 +55,15 @@ class DeckWeather:
                 f"(요청 0시 {t0:%Y-%m-%d %H:%M})"
             )
         bands = list(range(int(offset) + 1, int(offset) + HOURS + 2))
-        grids = {k: self._read(f, bands, request.profile) for k, f in files.items()}  # 2
-        lead_band = bands[0] - 1 if bands[0] > 1 else None  # 0시 1시간 앞(덱 첫 시각이면 없음)
+        grids = {k: self._read(f, bands, request.profile) for k, f in files.items()}
+        lead_band = bands[0] - 1 if bands[0] > 1 else None
         lead = (
             {k: self._read(f, [lead_band], request.profile)[0] for k, f in files.items()}
             if lead_band
             else None
         )
 
-        server = request.weather  # 3
+        server = request.weather
         if not server or len(server.get("hours") or []) != HOURS + 1:
             raise WeatherUnavailable(
                 "시연 기상에는 서버 기상(기온 · 습도 · 강수 9시간)이 필요합니다"

@@ -1,8 +1,3 @@
-"""버전 목록 · 최신 제안서 · 특정 버전 · 직전 버전 비교.
-
-모두 지휘권자만. 다른 산불의 제안서 번호거나 관할 밖이면 404.
-"""
-
 from typing import Annotated
 
 from fastapi import APIRouter, Path, Request

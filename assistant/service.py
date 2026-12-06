@@ -1,14 +1,3 @@
-# ruff: noqa: E501
-"""어시스턴트 입구: 입력 하나 → 답(ANSWER) · 정정 확인안(CORRECTION_PREVIEW) · 처리 불가(UNSUPPORTED).
-
-    a = Assistant(ctx, llm=LLM(...), evidence=Evidence(...))   # llm=None이면 규칙만(rules 모드)
-    out = a.handle("괴산리 대피 언제까지 해야 해?", item_code=None)
-
-결과는 JSON으로 바로 쓸 수 있는 dict다. 저장 · 토큰 · HTTP는 앱(app/services/assistant.py)이 한다.
-- 대상을 못 찾는 정정 · 종료 산불 정정은 `CorrectionError`(status · code · message)
-- LLM 서버에 닿지 않으면 `AssistantUnavailable`(앱이 503 AI_UNAVAILABLE)
-"""
-
 import time
 import urllib.error
 from typing import Any
@@ -21,12 +10,10 @@ MAX_INPUT = 2000
 
 
 class AssistantUnavailable(Exception):
-    """LLM · 근거 서버에 닿지 않음."""
+    pass
 
 
 class _Guarded:
-    """LLM · 근거 서버 호출의 연결 오류를 AssistantUnavailable로 바꾼다(JSON 오류는 그대로)."""
-
     def __init__(self, inner: Any):
         self.inner = inner
 

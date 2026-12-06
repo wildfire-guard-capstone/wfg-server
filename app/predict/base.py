@@ -1,10 +1,3 @@
-"""예측 제공자의 약속. 어떤 예측이든 같은 입력을 받아 같은 모양의 결과를 돌려준다.
-
-예측 방법(파일 · ELMFIRE)은 이 약속만 지키면 갈아 끼울 수 있다.
-예측 제공자는 DB를 모른다 — 저장은 repositories, 잇기는 services가 한다.
-좌표는 모두 EPSG:5179(m).
-"""
-
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any, Protocol
@@ -13,30 +6,24 @@ from shapely.geometry.base import BaseGeometry
 
 from app.weather.elmfire_input import ElmfireWeatherInput
 
-HOURS = 8  # P1 ~ P8
+HOURS = 8
 
 
 @dataclass(frozen=True)
 class PredictionRequest:
-    start: BaseGeometry  # P0 = 시작 형상: 현재 화선(없으면 발화점)
-    base_at: datetime  # 0시 = 시작 형상의 관측 시각
-    site: tuple[float, float]  # 기준점 위도 · 경도(WGS84) — 기상 지점 · 일출 · 일몰
-    # 서버가 기상 제공자(app.weather)에서 받은 9시간 기상(predictions.weather 모양). 있으면 예측
-    # 제공자는 이 기상으로 계산하고 결과 weather로 돌려준다. 없으면 스스로 고정값
+    start: BaseGeometry
+    base_at: datetime
+    site: tuple[float, float]
     weather: dict[str, Any] | None = None
-    # ELMFIRE만: 예측 요청 때 출처(stations 실시간 · deck 시연)로 만든 기상 입력(격자 + 발화점 칸
-    # 9시간). ELMFIRE는 이것만 쓰고 결과 weather = 입력의 발화점 칸 9시간
     elmfire_weather: ElmfireWeatherInput | None = None
 
 
 @dataclass(frozen=True)
 class PredictionResult:
-    slices: list[BaseGeometry]  # P1 ~ P8 누적 확산 범위(면)
-    # 예측에 실제로 쓴 기상 → predictions.weather
-    # 모양: {"source", "issued_at", "location", "hours": [9개]}
+    slices: list[BaseGeometry]
     weather: dict[str, Any]
-    source: str  # 어떤 예측이 만들었나(file · elmfire …)
-    meta: dict[str, Any] = field(default_factory=dict)  # 예측마다 남길 값(파일 경로, 매개변수 …)
+    source: str
+    meta: dict[str, Any] = field(default_factory=dict)
 
 
 class Predictor(Protocol):
@@ -48,7 +35,6 @@ class Predictor(Protocol):
 def fixed_weather(
     base_at: datetime, wind_ms: float, wind_deg: float, source: str, **extra: float
 ) -> dict[str, Any]:
-    """시간마다 같은 값인 기상. base_at을 내림한 정시부터 8시간 뒤까지 9개."""
     start = base_at.replace(minute=0, second=0, microsecond=0)
     hours = [
         {

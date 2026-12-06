@@ -1,5 +1,3 @@
-"""예측 DTO: Prediction · Operation, 예측 요청 본문."""
-
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
@@ -45,10 +43,6 @@ class OperationOut(BaseModel):
         )
 
 
-# 예측 모드. 화면에서 고른다. 없으면 서버 기본 설정(PREDICTOR)
-#   LIVE          실서비스: 의성 덱 땅 + 실시간 기상(관측소 매분자료 + 단기예보) + ELMFIRE
-#   DEMO_ELMFIRE  시연 1: 의성 덱 땅 + 덱에 든 2025-03-22 ~ 28 실측 기상 + ELMFIRE
-#   (DEMO_REPLAY  시연 2: 재현 예측 — 만들면 더하고 기본값으로)
 PredictionMode = Literal["LIVE", "DEMO_ELMFIRE"]
 
 

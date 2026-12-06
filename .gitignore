@@ -1,4 +1,3 @@
-# Python
 __pycache__/
 *.py[cod]
 .venv/
@@ -9,10 +8,8 @@ __pycache__/
 dist/
 build/
 
-# Env / secrets
 .env
 
-# Local data and outputs
 /data/
 /runs/
 /results/
@@ -22,7 +19,6 @@ build/
 *.hdr
 *.zip
 
-# OS / editor
 .DS_Store
 .idea/
 .vscode/

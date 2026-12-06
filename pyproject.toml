@@ -12,8 +12,6 @@ dependencies = [
     "sqlalchemy>=2.0",
     "geoalchemy2>=0.15",
     "psycopg[binary]>=3.2",
-    # Geometry, rasters and CRS. The worker image installs with --no-deps and
-    # gets these from the ELMFIRE conda env.
     "shapely>=2.0",
     "numpy>=1.26",
     "rasterio>=1.4",
@@ -23,7 +21,6 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# spread/. Do not add GDAL: the worker's conda env pins GDAL < 3.11.
 spread = [
     "numpy>=1.26",
     "pyproj>=3.6",

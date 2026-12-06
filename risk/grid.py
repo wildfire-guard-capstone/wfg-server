@@ -1,5 +1,3 @@
-"""변하지 않는 값 13개(지형 7 · 연료 6)의 지역 격자: 지역마다 한 번 미리 계산해 파일로 둔다."""
-
 import json
 import math
 from dataclasses import dataclass, field
@@ -31,7 +29,6 @@ def build_static_grid(
     water: np.ndarray | None = None,
     meta: dict | None = None,
 ) -> StaticGrid:
-    """DEM · 연료 모델 번호 · 수관피복률(%) · 수관높이(m) 격자(같은 격자) → 13개 변수 값과 등급."""
     cs = grid.cs
     slope, aspect, flat = terrain.slope_aspect(dem, cs)
     water_km, streams = terrain.water_distance_km(dem, cs, water)
@@ -83,7 +80,6 @@ def save(sg: StaticGrid, folder: Path) -> Path:
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     g = sg.grid
-    # 13개 띠를 모두 저장(뺀 변수도 계산 · 비교용으로 남김). 일부만 가진 격자는 있는 띠만
     bands = [k for k in GRID_KEYS if k in sg.grades]
     prof = dict(
         driver="GTiff",
@@ -114,7 +110,6 @@ def save(sg: StaticGrid, folder: Path) -> Path:
 
 
 def window_of(grid: Grid, bounds: tuple[float, float, float, float]):
-    """(xmin, ymin, xmax, ymax) → 걸친 칸 (행 시작, 행 끝, 열 시작, 열 끝). 안 겹치면 None."""
     xmin, ymin, xmax, ymax = bounds
     c0 = max(math.floor((xmin - grid.x0) / grid.cs), 0)
     c1 = min(math.ceil((xmax - grid.x0) / grid.cs), grid.w)
@@ -131,7 +126,6 @@ def sub_grid(grid: Grid, win: tuple[int, int, int, int]) -> Grid:
 
 
 def load(folder: Path, bounds: tuple[float, float, float, float] | None = None):
-    """지역 격자 읽기. bounds(EPSG:5179)를 주면 그 범위에 걸친 칸만 — 격자와 안 겹치면 None."""
     import rasterio
     from rasterio.windows import Window
 

@@ -1,5 +1,3 @@
-"""오류 응답 `{error: {code, message, fields}, meta}`."""
-
 import logging
 from typing import Any
 
@@ -23,8 +21,6 @@ HTTP_CODES = {
 
 
 class ApiError(Exception):
-    """업무 오류. 라우터 · 서비스가 던지면 정해진 오류 형식으로 바뀐다."""
-
     def __init__(
         self, status: int, code: str, message: str, fields: list[dict[str, str]] | None = None
     ):
@@ -47,17 +43,11 @@ def error_response(
 
 
 def _field(loc: tuple[Any, ...]) -> str:
-    """("body", "initial_perimeter", "geometry") → "initial_perimeter.geometry"."""
     parts = [str(p) for p in loc if p not in ("body", "query", "path", "header")]
     return ".".join(parts) or ".".join(str(p) for p in loc)
 
 
 def install_error_handlers(app: FastAPI, prefix: str = "/api/v1") -> None:
-    """이 형식은 `prefix` 아래 경로(주 API)에만 쓴다.
-
-    그 밖의 경로(임시 결과 조회 API 등)는 FastAPI 기본 형식 그대로 둔다.
-    """
-
     def ours(request: Request) -> bool:
         return request.url.path.startswith(prefix)
 

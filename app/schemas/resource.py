@@ -1,5 +1,3 @@
-"""진화자원 DTO: Resource · ResourceBase, 상태 집계."""
-
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
@@ -17,7 +15,6 @@ class ResourceOut(BaseModel):
     base_id: Id
     status: ResourceStatusName
     attrs: dict[str, Any]
-    # 투입된 산불
     deployed_incident_id: Id | None
 
 
@@ -32,8 +29,7 @@ class ResourceCount(BaseModel):
 
 class ResourceSummary(BaseModel):
     bases: list[ResourceCount]
-    incident_deployed: dict[str, Any] | None  # 그 산불의 Situation.deployed(상황 보고 숫자)
-    # 자원 연결(deployed_incident_id)로 센 헬기 · 차량 수
+    incident_deployed: dict[str, Any] | None
     incident_linked: dict[str, int] | None
 
 

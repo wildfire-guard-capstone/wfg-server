@@ -1,6 +1,5 @@
 name: elmfire-image
 
-# Build the ELMFIRE base image (pinned upstream commit) and the worker image, push to GHCR.
 on:
   workflow_dispatch:
   workflow_call:

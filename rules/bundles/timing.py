@@ -1,5 +1,3 @@
-"""`time` 묶음: 0시 · 생성 시각 · 요일 · P0 ~ P8 끝 시각 · 해(일몰 · 일출 · 지금 밤인가)."""
-
 from datetime import datetime, timedelta
 from math import ceil
 from typing import Any
@@ -10,7 +8,6 @@ from rules.core.convert import clock, p_until, weekday, zone_of
 
 
 def _event(ctx: Context, t: datetime) -> dict[str, Any]:
-    """해가 지거나 뜨는 시각과 그 시각이 드는 P · 구간. P8 뒤면 P · 구간은 null."""
     p = ceil((t - ctx.base_at) / timedelta(hours=1))
     p = max(p, 1)
     inside = p <= MAX_P
@@ -22,10 +19,6 @@ def _event(ctx: Context, t: datetime) -> dict[str, Any]:
 
 
 def time_bundle(ctx: Context) -> dict[str, Any]:
-    """`time`: 0시 · 생성 시각 · 요일 · P0 ~ P8 끝 시각(P0 = 「지금」) · 해.
-
-    해 = 0시 뒤 처음 오는 일몰 · 일출과 그 시각이 드는 P, 0시가 밤인가.
-    """
     return {
         "base_at": ctx.base_at.strftime("%Y-%m-%d %H:%M"),
         "generated_at": ctx.generated_at.strftime("%Y-%m-%d %H:%M"),

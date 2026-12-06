@@ -1,5 +1,3 @@
-"""진화자원 · 기지 읽기."""
-
 from typing import Any
 
 from sqlalchemy import func, select, text
@@ -33,7 +31,6 @@ def list_resources(
 def counts_by_base(
     session: Session, *, kind: ResourceKind | None, base_id: int | None
 ) -> list[dict[str, Any]]:
-    """기지 · 종류별 대기 · 투입 · 정비 · 합계(상태 거르기 없이 전부)."""
     q = (
         select(
             Resource.base_id,
@@ -55,7 +52,6 @@ def counts_by_base(
 
 
 def linked_counts(session: Session, incident_id: int) -> dict[str, int]:
-    """이 산불에 연결된(투입) 헬기 · 차량 수(resources.deployed_incident_id)."""
     rows = session.execute(
         select(Resource.kind, func.count())
         .where(Resource.deployed_incident_id == incident_id)
@@ -67,8 +63,6 @@ def linked_counts(session: Session, incident_id: int) -> dict[str, int]:
 
 
 def release_linked(session: Session, incident_id: int) -> list[Resource]:
-    """산불 종료: 이 산불에 투입된 자원을 대기로 돌리고 연결을 푼다.
-    풀어 준 자원(id 순)을 돌려준다."""
     rows = list(
         session.scalars(
             select(Resource)

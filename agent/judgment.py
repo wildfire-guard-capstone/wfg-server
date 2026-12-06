@@ -1,6 +1,3 @@
-# ruff: noqa: E501
-"""규칙 엔진 항목 → 판정 정보(LLM에 주는 것)와 판정 자료(화면에 함께 보이는 목록 · 표)."""
-
 import json
 import re
 from typing import Any
@@ -9,7 +6,6 @@ DATA_BLOCKS = ("list", "table", "note")
 
 
 def data_blocks(item: dict[str, Any]) -> list[dict[str, Any]]:
-    """화면에 제안과 함께 보일 판정 자료(조립기 블록). 표기만 그대로 둔다."""
     return [
         {k: v for k, v in b.items() if k != "writer"}
         for s in item.get("sections", [])
@@ -23,7 +19,6 @@ def _plain(text: str) -> str:
 
 
 def block_lines(block: dict[str, Any]) -> list[str]:
-    """판정 자료 블록 → LLM이 읽을 글줄(굵게 표시는 뺀다)."""
     if block["type"] == "note":
         return [_plain(block.get("text", ""))]
     if block["type"] == "list":
@@ -43,7 +38,6 @@ def block_lines(block: dict[str, Any]) -> list[str]:
 
 
 def topics_of(item: dict[str, Any]) -> list[dict[str, Any]]:
-    """다룰 주제: 규칙 엔진 action 자리의 소제목 · 주제 · 쓸 판정 값(use) · 참조 항목(see). 문장 · 근거 쪽은 뺀다."""
     out = []
     for s in item.get("sections", []):
         for b in s.get("blocks", []):
@@ -61,7 +55,6 @@ def topics_of(item: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def judgment_of(item: dict[str, Any]) -> dict[str, Any]:
-    """LLM에 넘길 판정 정보(항목 하나)."""
     tables = [block_lines(b) for b in data_blocks(item)]
     return {
         "id": item["id"],
@@ -80,8 +73,6 @@ def judgment_of(item: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-# 판정된 대상 종류: 규칙층이 C3에 넘기는 것은 「닿는 대상 종류 · 시간대」뿐이고
-# 주제 이름 · 조치는 LLM이 근거 발췌로 정한다. 항목마다 facts의 칸 → 대상 종류(값이 비지 않았을 때만).
 KIND_KEYS: dict[str, list[tuple[str, str]]] = {
     "S2": [
         ("life.villages", "마을"),
@@ -115,7 +106,6 @@ def _full(v: Any) -> bool:
 
 
 def _night(facts: Any) -> bool:
-    """밤에 닿는 대상(night=true · 아직 지나지 않음)이 있거나 지금이 밤인가."""
     if isinstance(facts, dict):
         if facts.get("now_is_night") is True:
             return True
@@ -128,7 +118,6 @@ def _night(facts: Any) -> bool:
 
 
 def kinds(judgment: dict[str, Any]) -> list[str]:
-    """판정된 대상 종류와 시간대(C3 규칙층 구획 · 검색 질의에 더함). 예: ["마을", "송전선", "주택", "야간"]."""
     facts = judgment.get("facts") or {}
     out = [k for path, k in KIND_KEYS.get(judgment.get("id", ""), []) if _full(_get(facts, path))]
     if _night(facts):
@@ -137,5 +126,4 @@ def kinds(judgment: dict[str, Any]) -> list[str]:
 
 
 def text_of(judgment: dict[str, Any], common: dict[str, Any]) -> str:
-    """검사용 글 덩어리(숫자 · 시각 · 이름이 입력에 있는지 볼 때)."""
     return json.dumps({"common": common, "judgment": judgment}, ensure_ascii=False)

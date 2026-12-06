@@ -1,8 +1,3 @@
-"""S3 섹션: S3 입력을 보고 LLM 입력의 `sections`를 만든다.
-
-판정하지 않는다. 「1. 투입 현황」 a1 · 「2. 동원 범위」 a2(세부는 S6) · 범위가 넓어지면 a3 + ※.
-"""
-
 from typing import Any
 
 ANCHOR_IDS = {
@@ -25,12 +20,6 @@ def _action(n: int, topic: str, use: list[str], anchors: list[str], **extra: Any
 
 
 def s3_sections(s3: dict[str, Any]) -> dict[str, Any]:
-    """S3 입력으로 섹션을 만든다.
-
-    1. a1 투입 자원 — 늘 넣음
-    2. a2 현재 단계 동원 범위(세부는 S6) — 늘 넣음
-    3. a3 5시간 뒤 동원 범위 — 범위가 넓어질 때(scope_expands)
-    """
     second = [
         _action(2, "현재 단계 동원 범위", ["scope", "available_now"], ["고시 별표"], see="S6")
     ]

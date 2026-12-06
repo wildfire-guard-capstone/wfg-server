@@ -1,15 +1,4 @@
 # ruff: noqa: E501
-"""질문에 답하기: 도구 고르기 → 도구 실행 → 답 쓰기 → 검사 → 조립.
-
-- 도구 고르기: 규칙(핵심어 · 마을 이름 · 항목 코드)과 LLM(prompt.PLAN)을 합친다. 규칙이 잡은 도구는 LLM이 빠뜨려도
-  넣는다(「헬기 몇 대」에 resources가 빠지는 일을 막음). 「이 항목 질문」(item_code)이면 그 항목을 꼭 넣는다.
-- 답 쓰기: 상황 값은 D1…, 근거 문서는 [1]…로 번호를 붙여 LLM에 주고, 문장마다 출처 번호를 받는다(prompt.ANSWER).
-  LLM이 없으면 상황 값 문장을 그대로 잇는 규칙 답(rules 모드).
-- 검사(check.py)에 걸리면 1번 다시 쓰게 하고, 그래도 걸린 문장은 뺀다. 남는 문장이 없으면 「찾지 못했습니다」
-  (no_evidence = 이벤트 로그 「근거 부족」).
-- 조립: 근거 문서는 실제로 단 것만 처음 나온 순서로 다시 1, 2 …를 매겨 문장 끝 마침표 앞에 「 [1]」로 붙인다.
-"""
-
 import re
 from dataclasses import dataclass, field
 from typing import Any
@@ -33,7 +22,6 @@ GUIDE_TEXT = (
 )
 NO_EVIDENCE_TEXT = "질문하신 내용에 관한 상황 자료나 근거 문서를 찾지 못해 답하지 않았습니다. 질문을 바꿔 다시 물어 주십시오."
 
-# 핵심어 → 도구(규칙 계획)
 KEYWORDS: list[tuple[str, str]] = [
     ("resources", r"헬기|헬리|차량|소방차|진화차|인력|진화대|대원|자원|투입|동원|응원|기지"),
     ("weather", r"바람|풍속|풍향|기상|날씨|기온|습도|일몰|해\s?지|일출|야간|밤에"),
@@ -51,7 +39,6 @@ KEYWORDS: list[tuple[str, str]] = [
 ]
 WHY = re.compile(r"왜|이유|근거|기준|법|규정|매뉴얼|조항|권한|절차|책임|누가|누구|할\s?수\s?있")
 DO = re.compile(r"해야|하나요|할까|할\s?일|조치|어떻게\s?(?:하|대응)|무엇을|뭘|뭐\s?해")
-# 「무엇을 해야 하나」 질문의 주제 → 그 일을 다루는 항목(규칙 엔진 12항목 번호 — context.ITEM_NAMES)
 ITEM_TOPICS: list[tuple[str, str]] = [
     ("S1", r"단계|격상|지휘권|인계"),
     (
@@ -69,11 +56,8 @@ ITEM_TOPICS: list[tuple[str, str]] = [
     ("E5", r"문자|방송|전파"),
     ("E6", r"기관에?\s?요청|요청할\s?기관"),
 ]
-# 묻는 것(답의 꼴): 도구 선택 호출에 칸 하나로 함께 받는다
 ASKS = prompt.ASKS
-EXPLAIN_ASKS = ("이유", "규정", "확인")  # 근거 문서가 있어야 답할 수 있는 꼴 → 검색을 꼭 넣는다
-# 가능 · 허용 여부(「밤에도 헬기를 띄울 수 있어?」): 묻는 것이 「값」으로 나와도 답은 규정에 달림 → 검색을 넣는다
-# (상황 경로가 문서 검색 없이 답하지 않게). 묻는 것 판별을 바꾸지 않고 자료만 더한다
+EXPLAIN_ASKS = ("이유", "규정", "확인")
 CAN = re.compile(r"[가-힣]\s?수\s?(?:있|없)|해도\s?(?:돼|되)|가능")
 CODE = re.compile(r"(?<![A-Za-z])([SsEe][1-7])(?!\d)")
 
@@ -83,12 +67,11 @@ class Plan:
     route: str = "STATUS"
     calls: list[tuple[str, str]] = field(default_factory=list)
     source: str = "rules"
-    matched: bool = False  # 규칙이 핵심어 · 마을 · 항목을 잡았는가(산불 질문이라는 뜻)
-    ask: str | None = None  # 묻는 것(ASKS) — 답의 꼴만 정한다(받을 자료는 정하지 않음)
+    matched: bool = False
+    ask: str | None = None
 
 
 def ask_rules(text: str, item_code: str | None) -> str:
-    """LLM이 없을 때 묻는 것: 할 일 말 → 할 일, 이유 말 → (항목을 보면) 이유 / 규정, 그 밖 → 값. 「확인」은 못 가른다."""
     if DO.search(text):
         return "할 일"
     if WHY.search(text):
@@ -117,7 +100,6 @@ NOT_VILLAGE_WORD = {
 
 
 def mentioned_villages(box: ToolBox, text: str) -> list[str]:
-    """질문에 나온 마을 이름. 마을 목록에 있는 이름(「괴산」처럼 「리」를 뺀 꼴도) + 목록에 없어도 「○○리」 꼴."""
     names = {v["name"] for v in box.ctx.zone_villages() + box.ctx.villages if v.get("name")}
     found = [
         n
@@ -162,8 +144,6 @@ def plan_rules(box: ToolBox, text: str, item_code: str | None) -> Plan:
 
 
 def search_query(text: str, item_code: str | None) -> str:
-    """검색할 말. 항목을 보며 물으면 질문 말(「이 항목은 왜 …」 — 지시어뿐) 대신 항목 이름으로 고정한다
-    (원문 검색이 엉뚱한 조각을 가져오지 않게). 질문 말이 바뀌어도 같은 근거가 온다."""
     if item_code and item_code in ITEM_NAMES:
         return f"{ITEM_NAMES[item_code]} 판단 기준"
     return text[:60]
@@ -179,7 +159,7 @@ def plan_llm(llm: Any, box: ToolBox, text: str, item_code: str | None, trace: di
         prompt.plan_messages(text, item_code, items, villages),
         schema=prompt.plan_schema(),
         max_tokens=300,
-        temperature=0.0,  # 11-19: 같은 글(「밤에도 헬기를 띄울 수 있어?」)이 0.1에서 다섯 번에 세 가지 꼴로 갈림
+        temperature=0.0,
         tag="plan",
     )
     try:
@@ -218,14 +198,12 @@ def merge(
     text: str = "",
     can_search: bool = False,
 ) -> Plan:
-    """LLM 계획 + 규칙 계획. 묻는 것(ask)은 LLM 것을 먼저, 없으면 규칙 것.
-    묻는 것이 이유 · 규정 · 확인인데 검색이 없으면 검색을 넣는다(근거 문서 없이 답하지 않게)."""
     if llm_plan is None:
         out = rules
     else:
         out = Plan(route=llm_plan.route, source="llm+rules", ask=llm_plan.ask or rules.ask)
         if llm_plan.route == "OUT_OF_SCOPE" and rules.matched:
-            out.route = rules.route  # 핵심어가 잡히면 산불 질문으로 본다
+            out.route = rules.route
         for c in llm_plan.calls + rules.calls:
             _add(out.calls, *c)
     if item_code and ("item", item_code) not in out.calls:
@@ -237,24 +215,18 @@ def merge(
         and not any(t == "search" for t, _ in out.calls)
     ):
         _add(out.calls, "search", search_query(text, item_code))
-    # 항목 · 마을 · 검색을 앞에(답의 핵심), 나머지는 순서대로 — 넘치면 뒤를 자른다
     first = [c for c in out.calls if c[0] in ("item", "village", "search")]
     rest = [c for c in out.calls if c not in first]
     out.calls = (first + rest)[:limit]
     return out
 
 
-# 재료 모으기
-
-
 @dataclass
 class Sources:
     results: list[ToolResult]
-    facts: list[tuple[str, Fact]]  # (D번호, Fact)
-    chunks: list[dict[str, Any]]  # 번호 = 위치 + 1
-    hits: list[dict[str, Any]] = field(
-        default_factory=list
-    )  # 도구 호출별 조각 순위 · 점수(검색 기록)
+    facts: list[tuple[str, Fact]]
+    chunks: list[dict[str, Any]]
+    hits: list[dict[str, Any]] = field(default_factory=list)
 
 
 def gather(box: ToolBox, plan: Plan) -> Sources:
@@ -267,9 +239,8 @@ def gather(box: ToolBox, plan: Plan) -> Sources:
     judged = [c for r in results for c in r.chunks if c.get("origin") != "검색"]
     searched = [c for r in results for c in r.chunks if c.get("origin") == "검색"]
     uniq: dict[str, dict[str, Any]] = {}
-    for c in judged + searched:  # 판정 · 인용 근거 먼저, 검색은 뒤에(넘치면 검색부터 잘림)
+    for c in judged + searched:
         uniq.setdefault(c["chunk_id"], c)
-    # 검색 기록: 조각이 어느 도구 호출의 몇 위에서 왔는지 · 근거 서버 점수(검색만). 자르기 전 전부
     hits = [
         {
             "call": i,
@@ -284,9 +255,6 @@ def gather(box: ToolBox, plan: Plan) -> Sources:
         for j, c in enumerate(r.chunks, 1)
     ]
     return Sources(results, facts, list(uniq.values())[:MAX_CHUNKS], hits)
-
-
-# 답 쓰기
 
 
 def write_llm(
@@ -305,7 +273,6 @@ def write_llm(
     schema = prompt.answer_schema(len(src.facts), len(src.chunks))
     best: tuple[list[dict[str, Any]], list[str]] = ([], [])
     attempts = []
-    # 「없다」고 말해도 되는 것: 질문이 물은 것 + 지정 항목의 빠진 정보(「이 항목은 왜?」에 그 항목의 빠진 정보는 답)
     asked = " ".join(
         [text]
         + [
@@ -313,8 +280,7 @@ def write_llm(
             for r in src.results
             if item_code and r.name == "item"
             for f in r.facts
-            if "(빠진 정보)" in f.label
-            and f.ref.startswith("items.")  # 판정 묶음의 빠진 정보는 빼고
+            if "(빠진 정보)" in f.label and f.ref.startswith("items.")
         ]
     )
     for attempt in range(2):
@@ -329,9 +295,7 @@ def write_llm(
             continue
         good, errs = check_answer(out, facts, src.chunks)
         unasked = [s["text"] for s in good if unasked_unknown(s["text"], asked)]
-        good = [
-            s for s in good if s["text"] not in unasked
-        ]  # 오류가 아니라 조용히 뺀다(다시 묻지 않음)
+        good = [s for s in good if s["text"] not in unasked]
         attempts.append({"out": out, "errors": errs} | ({"unasked": unasked} if unasked else {}))
         insufficient = filter_insufficient(out.get("insufficient") or [], asked, good)
         if len(good) > len(best[0]) or not attempt:
@@ -349,11 +313,6 @@ def write_llm(
 def write_rules(
     src: Sources, limit: int = 5, question: str = ""
 ) -> tuple[list[dict[str, Any]], list[str]]:
-    """LLM 없이: 도구 순서대로 상황 값 문장을 잇는다(빠진 정보 문장은 뒤로). 근거 문서는 이름만 알린다.
-
-    question을 주면(LLM 답이 비었을 때 대신 내는 답) 이름이 질문과 겹치는 값을 앞에 둔다.
-    그중 빠진 정보(「헬기 운항 가능 여부 정보는 없습니다」)가 맨 앞 — 물은 것이 없다는 말이 먼저 나오게.
-    """
     by_ref = {f.ref: d for d, f in src.facts}
     q = _words(question) if question else set()
     asked: list[dict[str, Any]] = []
@@ -362,7 +321,7 @@ def write_rules(
     later: list[dict[str, Any]] = []
     for r in src.results:
         for j, f in enumerate(r.facts):
-            if f.ref not in by_ref:  # 상황 값 개수 상한(MAX_FACTS)에 잘린 것
+            if f.ref not in by_ref:
                 continue
             s = {"text": f.sentence().rstrip("."), "data": [by_ref[f.ref]], "docs": []}
             missing = "(빠진 정보)" in f.label
@@ -390,11 +349,6 @@ def write_rules(
 def compose(
     sentences: list[dict[str, Any]], src: Sources, insufficient: list[str]
 ) -> dict[str, Any]:
-    """문장 → 화면 답(근거 [k] 다시 매김) + citations + 문장별 상황 값 출처.
-
-    표기가 같은 근거(같은 쪽의 조각 여러 개 · 고시 별표 두 쪽)는 번호 하나로 묶는다(「[1] p.76;
-    [2] p.76; [3] p.76」처럼 되지 않게). 묶인 조각은 citations의 chunk_ids · text(이어 붙임)에 남는다.
-    """
     facts = dict(src.facts)
     label_k: dict[str, int] = {}
     groups: dict[int, list[dict[str, Any]]] = {}
@@ -490,7 +444,6 @@ def answer(
     trace["sources"] = {
         "facts": len(src.facts),
         "chunks": [c["chunk_id"] for c in src.chunks],
-        # 검색 기록: 답 쓰기에 준 상황 값 전부(D번호 순)와 조각 순위(검색 호출별 rank · score)
         "fact_list": [
             {"d": d, "ref": f.ref, "label": f.label, "value": f.value} for d, f in src.facts
         ],
@@ -499,8 +452,6 @@ def answer(
     if llm is not None:
         sentences, insufficient = write_llm(llm, ctx, text, item_code, src, trace, plan.ask)
         if not sentences and (src.facts or src.chunks):
-            # 묻는 값(대피 시한 · 추가 대수)이 없으면 EXAONE이 아는 값까지 비우거나, 두 번 다 검사에서
-            # 떨어짐 → 「찾지 못했습니다」 대신 상황 값 문장(질문과 겹치는 것 먼저)으로 답한다
             sentences, _ = write_rules(src, limit=4, question=text)
             insufficient = filter_insufficient(insufficient, text, sentences)
             trace["fallback"] = "rules"

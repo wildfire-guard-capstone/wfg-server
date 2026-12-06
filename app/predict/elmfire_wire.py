@@ -1,12 +1,3 @@
-"""API ↔ ELMFIRE worker 사이에 오가는 모양.
-
-요청 = 화선 · 화선 시각 · 발화점 + ELMFIRE 기상 입력(app.weather.elmfire_input) 한 덩어리(npz).
-  header(JSON 글자) + grid_ws … grid_m100(9밴드) + lead_ws … lead_m100(있으면 1밴드)
-응답 = P1 ~ P8(GeoJSON 도형, EPSG:5179) + meta(JSON).
-
-numpy · shapely만 쓴다 — API 이미지와 worker 이미지 둘 다에서 불러온다.
-"""
-
 import io
 import json
 from collections.abc import Sequence
@@ -26,7 +17,6 @@ def _json(value: Any) -> bytes:
 
 
 def pack_request(request: PredictionRequest) -> bytes:
-    """예측 요청(기상 입력 포함) → npz 바이트. 기상 입력이 없으면 ValueError."""
     inp = request.elmfire_weather
     if inp is None:
         raise ValueError("ELMFIRE 기상 입력이 없습니다")
@@ -48,7 +38,6 @@ def pack_request(request: PredictionRequest) -> bytes:
 
 
 def unpack_request(body: bytes) -> PredictionRequest:
-    """npz 바이트 → 예측 요청(기상 입력 포함). 모양이 틀리면 ValueError."""
     try:
         z = np.load(io.BytesIO(body), allow_pickle=False)
         header = json.loads(z["header"].tobytes().decode("utf-8"))

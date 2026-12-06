@@ -146,7 +146,7 @@ def unknowns(ref: str, entries: list[dict[str, Any]] | None) -> list[Fact]:
         what, why = u.get("field", ""), u.get("reason", "")
         if not what:
             continue
-        # 엔진 이유가 개발 말투라 답에 그대로 나왔다(11-10 평가: 「MVP에서 제외되어」 「배정은 하지 않음(후보만 보여 줌)입니다」)
+        # 엔진 이유의 개발 말투(「MVP에서 제외」 등)를 답에 맞는 말로 바꾼다
         why = re.sub(r"MVP\s?(?:에서)?\s?제외", "이 시스템이 판단에 쓰지 않음", why)
         why = why.replace("하지 않음(후보만 보여 줌)", "시스템은 후보만 보여 주고 정하지 않음")
         text = f"{what} 정보는 없습니다({why})." if why else f"{what} 정보는 없습니다."
@@ -348,7 +348,7 @@ class ToolBox:
                         nxt["title"] + (f"(사유: {reasons})" if reasons else ""),
                     )
                 )
-            # RE-1(main #55): 지휘권자가 올라가는 구간 시각 — 없으면 「5시간 뒤 이관」으로 지어냄(11-19 사실 정확도 22문항)
+            # 지휘권자가 올라가는 구간 시각 — 없으면 LLM이 「5시간 뒤 이관」으로 지어낸다
             for i, s in enumerate(cm.get("steps") or []):
                 why = " · ".join(x.get("text", "") for x in s.get("reasons") or [] if x.get("text"))
                 when = (
@@ -579,8 +579,8 @@ class ToolBox:
                     " · ".join(f"{e.get('emd', '')} {e['name']}".strip() for e in edge),
                 )
             )
-        # 11-10 평가: 「다음은 어디를 대피시켜야 해?」에 이미 불이 닿았고 대피 보고 없는 석탑리 · 신안리를 건너뛰고
-        # 5~8시간 마을을 댐 → 대피명령 · 대피 보고가 없는 마을을 불이 닿는 순서로 시스템이 줄 세워 준다
+        # 「다음은 어디를 대피시켜야 해?」에 이미 불이 닿았고 대피 보고 없는 마을을 건너뛰지 않게
+        # 대피명령 · 대피 보고가 없는 마을을 불이 닿는 순서로 시스템이 줄 세워 준다
         order = {"burning": 0, "p5": 1, "p8": 2}
         handled = ("evacuated", "evac_order", "pre_evac_done")
         waiting = sorted(
@@ -613,7 +613,7 @@ class ToolBox:
     # 7. 마을 하나
     def find_villages(self, name: str) -> list[dict[str, Any]]:
         """이름(「괴산리」 · 「괴산」 · 「안평면 괴산리」 · 행정리 「괴산1리」)으로 엔진 마을 → 마을 목록 순으로 찾는다.
-        판정은 법정리 단위라 행정리 이름은 법정리로 찾는다(정정의 correction.resolve와 같게, 11-19 행정리 작업)."""
+        판정은 법정리 단위라 행정리 이름은 법정리로 찾는다(정정의 correction.resolve와 같게)."""
         name = re.sub(r"\s+", " ", name or "").strip()
         name = re.sub(r"([가-힣])\s?\d{1,2}\s?리$", r"\1리", name)  # 괴산1리 · 괴산 1리 → 괴산리
         emd = None
@@ -638,9 +638,7 @@ class ToolBox:
         hits = self.find_villages(arg)
         if not hits:
             name = arg if arg.endswith("리") else arg + "리"
-            if (
-                ctx.has_proposal
-            ):  # 범위 밖이라는 것도 근거 있는 답이다(11-09 평가: 14:20 회차의 박곡리)
+            if ctx.has_proposal:  # 범위 밖이라는 것도 근거 있는 답이다
                 r.facts.append(
                     Fact(
                         f"context.villages[{name}]",
@@ -813,7 +811,7 @@ class ToolBox:
                 Fact(
                     "context.vulnerable.in_range",
                     "대피 대상 취약시설",
-                    # 11-10 평가 5차: 값이 「없음」뿐이라 「취약시설은 정보가 없습니다」로 잘못 읽음
+                    # 「없음」만 주면 「취약시설은 정보가 없습니다」로 읽으므로 범위와 수를 함께 쓴다
                     "8시간 뒤 불에서 1 km 안에 든 곳 없음(요양원 · 병원 · 학교 등 0곳)",
                     "8시간 뒤 불에서 1 km 안에 취약시설은 없습니다.",
                 )
@@ -879,7 +877,7 @@ class ToolBox:
             name = s.get("ref") or s.get("road") or "도로"
             police = (s.get("police") or {}).get("name")
             km = s.get("km")
-            inside = ""  # 11-10 평가: 「범위 안 0 km」 → 0.1 km 미만은 가장자리에 걸친 것
+            inside = ""  # 0.1 km 미만은 「범위 안 0 km」 대신 가장자리에 걸친 것으로 쓴다
             if isinstance(km, int | float):
                 inside = (
                     f" · 범위 안 {num(km)} km"
@@ -921,7 +919,7 @@ class ToolBox:
             r.note = "예측 전이라 전파 대상 읍면 제안은 없습니다."
             return r
         al = _b(ctx, "alerts")
-        # 11-10 평가: 「대피 준비(Set) 단계이므로 재난문자 발송 대상이 아닙니다」 → Set도 문자 · 방송 대상임을 값에 밝힌다
+        # Set도 문자 · 방송 대상임을 값에 밝힌다(「Set 단계이므로 재난문자 대상이 아닙니다」로 답하지 않게)
         lv = {
             "go": "대피(Go) 단계 — 대피하라고 알림",
             "set": "대피 준비(Set) 단계 — 대피를 준비하라고 알림",
@@ -1017,8 +1015,8 @@ class ToolBox:
                     f"{code} {name} 판정: {d['finding']}.",
                 )
             )
-        # 판정 자료(11-19 RAGAS Q16): 「이 항목은 왜 …」에 판정 한 줄 · 제안 문장만 가서 이유(요소별 기준 · 넘는 때)를
-        # 못 댐. 이 항목을 판정한 엔진 묶음 도구를 질문 말 · 묻는 것과 상관없이 늘 함께 싣는다(도구 호출 수를 쓰지 않음).
+        # 판정 자료: 「이 항목은 왜 …」에 판정 한 줄 · 제안 문장만 가면 이유(요소별 기준 · 넘는 때)를
+        # 못 대므로 이 항목을 판정한 엔진 묶음 도구를 질문 말 · 묻는 것과 상관없이 늘 함께 싣는다(도구 호출 수를 쓰지 않음).
         judged_chunks: list[dict[str, Any]] = []
         for tool in JUDGED_BY.get(code, ()):
             sub = TOOLS[tool].fn(self, "")
@@ -1084,7 +1082,7 @@ class ToolBox:
             None,
             "",
             "ok",
-        ):  # 정상이면 알릴 것이 없다(11-10 평가: 「생성 상태는 제안 생성입니다」)
+        ):  # 정상이면 알릴 것이 없다
             r.facts.append(
                 Fact(
                     f"items.{code}.state",

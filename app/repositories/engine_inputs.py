@@ -85,7 +85,7 @@ def deployed_of(situation: Mapping[str, Any]) -> Deployed | None:
     """situation.deployed → 엔진 투입 수(라벨). 보고 전이면 None.
 
     엔진은 기관 칸을 더해 합계를 다시 낸다. 그래서 `total`이 기관 칸 합보다 크면(합계만 보고 · 정정)
-    그 차이를 기관을 모르는 칸(헬기 미상, 인력 · 차량 기타)에 넣어 합계가 버려지지 않게 한다(11-10).
+    그 차이를 기관을 모르는 칸(헬기 미상, 인력 · 차량 기타)에 넣어 합계가 버려지지 않게 한다.
     """
     d = situation.get("deployed")
     if d is None:

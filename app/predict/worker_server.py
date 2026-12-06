@@ -90,7 +90,7 @@ def make_server(address: tuple[str, int], predictor: Predictor) -> ThreadingHTTP
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
-    port = int(os.environ.get("WORKER_PORT", "8100"))
+    port = int(os.environ.get("WORKER_PORT", "8080"))
     # 컨테이너 안의 모든 주소에서 받는다 — compose가 포트를 밖에 열지 않아 같은 네트워크만 닿는다
     server = make_server(("0.0.0.0", port), predictor_from_env())  # noqa: S104
     log.info("ELMFIRE worker 시작: 포트 %s", port)

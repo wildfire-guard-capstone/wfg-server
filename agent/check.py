@@ -159,8 +159,8 @@ REL_AT = re.compile(r"(\d{1,2})\s?시간\s?(?:뒤|후)(?:인|의|에는|에|,)?\
 
 
 def relative_time_errors(text: str, now_at: str) -> list[str]:
-    """「N시간 뒤인 HH:MM」의 두 시각이 맞지 않는 것(11-19 p1p3 시범: 기준 12:50에 「5시간 뒤인 14:50」 —
-    14:50은 100 ha를 넘는 때, 5시간 뒤는 17:50). P3: 시각은 입력의 HH:MM만 쓴다."""
+    """「N시간 뒤인 HH:MM」의 두 시각이 맞지 않는 것(예: 기준 12:50에 「5시간 뒤인 14:50」 —
+    5시간 뒤는 17:50). 시각은 입력의 HH:MM만 쓴다."""
     if not now_at or not re.fullmatch(r"\d{1,2}:\d{2}", now_at):
         return []
     h0, m0 = (int(x) for x in now_at.split(":"))
@@ -278,8 +278,8 @@ def tidy(text: str) -> str:
     return text
 
 
-# 제안 문장에 넣은 근거 설명(11-19 evalv3 파일럿: 제안 55개 중 46개가 「근거는 SM-p092-s01의 "…"입니다」 같은 문장을
-# 넣었다 — 인용 품질을 부풀리고, 인용문이 E5 「문안」 금칙에 걸려 항목이 통째로 실패함). 근거는 evidence · quote 칸이 맡는다.
+# 제안 문장에 넣은 근거 설명(예: 「근거는 SM-p092-s01의 "…"입니다」). 인용 품질을 부풀리고 인용문이
+# E5 「문안」 금칙에 걸려 항목이 통째로 실패하므로 지운다. 근거는 evidence · quote 칸이 맡는다.
 CHUNK_ID = re.compile(
     r"\s*(?<![A-Za-z0-9])(?:SM|LAW|DEC|REG|NOTI|RULE|ACT|ORD|MAN|GUIDE)-[A-Za-z0-9]+(?:-[A-Za-z0-9_]+)*(?:의|에\s?따라|에 따르면|에서|에)?"
 )
@@ -1160,7 +1160,7 @@ ITEM_REF = re.compile(r"\(([SE][1-6])\)")
 
 
 def strip_label(text: str) -> str:
-    """화면에 낼 때 이름표를 지운다(사용자 11-24: LLM에는 「판정 값:」을 두고 화면에서만 지움)."""
+    """화면에 낼 때 이름표를 지운다(LLM에는 「판정 값:」을 두고 화면에서만 지운다)."""
     return _LABEL_RULE.sub("", _LABEL_VALUE.sub("", text or "")).strip()
 
 

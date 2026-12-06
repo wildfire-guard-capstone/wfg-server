@@ -27,7 +27,7 @@ def _message(e: urllib.error.HTTPError) -> str:
 
 @dataclass(frozen=True)
 class ElmfireWorker:
-    url: str  # 예: http://wfg-worker:8100 (같은 Docker 네트워크)
+    url: str  # 워커 주소(같은 Docker 네트워크의 서비스 이름과 포트)
     timeout_s: float = 900.0  # 앞 실행을 기다리는 시간까지(ELMFIRE 1회 약 20초 · 상한 5분)
     name: str = "elmfire"
 

@@ -73,7 +73,7 @@ ITEM_TOPICS: list[tuple[str, str]] = [
 ASKS = prompt.ASKS
 EXPLAIN_ASKS = ("이유", "규정", "확인")  # 근거 문서가 있어야 답할 수 있는 꼴 → 검색을 꼭 넣는다
 # 가능 · 허용 여부(「밤에도 헬기를 띄울 수 있어?」): 묻는 것이 「값」으로 나와도 답은 규정에 달림 → 검색을 넣는다
-# (11-19 RAGAS Q18 · O3 — 상황 경로가 문서 검색 없이 답함). 묻는 것 판별을 바꾸지 않고 자료만 더한다
+# (상황 경로가 문서 검색 없이 답하지 않게). 묻는 것 판별을 바꾸지 않고 자료만 더한다
 CAN = re.compile(r"[가-힣]\s?수\s?(?:있|없)|해도\s?(?:돼|되)|가능")
 CODE = re.compile(r"(?<![A-Za-z])([SsEe][1-7])(?!\d)")
 
@@ -163,7 +163,7 @@ def plan_rules(box: ToolBox, text: str, item_code: str | None) -> Plan:
 
 def search_query(text: str, item_code: str | None) -> str:
     """검색할 말. 항목을 보며 물으면 질문 말(「이 항목은 왜 …」 — 지시어뿐) 대신 항목 이름으로 고정한다
-    (11-19 RAGAS: 원문 검색이 엉뚱한 조각을 가져옴, 점수 0.43). 질문 말이 바뀌어도 같은 근거가 온다."""
+    (원문 검색이 엉뚱한 조각을 가져오지 않게). 질문 말이 바뀌어도 같은 근거가 온다."""
     if item_code and item_code in ITEM_NAMES:
         return f"{ITEM_NAMES[item_code]} 판단 기준"
     return text[:60]
@@ -219,7 +219,7 @@ def merge(
     can_search: bool = False,
 ) -> Plan:
     """LLM 계획 + 규칙 계획. 묻는 것(ask)은 LLM 것을 먼저, 없으면 규칙 것.
-    묻는 것이 이유 · 규정 · 확인인데 검색이 없으면 검색을 넣는다(근거 문서 없이 답하던 상황 경로 — 11-19 RAGAS O3)."""
+    묻는 것이 이유 · 규정 · 확인인데 검색이 없으면 검색을 넣는다(근거 문서 없이 답하지 않게)."""
     if llm_plan is None:
         out = rules
     else:
@@ -254,7 +254,7 @@ class Sources:
     chunks: list[dict[str, Any]]  # 번호 = 위치 + 1
     hits: list[dict[str, Any]] = field(
         default_factory=list
-    )  # 도구 호출별 조각 순위 · 점수(평가용 trace)
+    )  # 도구 호출별 조각 순위 · 점수(검색 기록)
 
 
 def gather(box: ToolBox, plan: Plan) -> Sources:
@@ -269,7 +269,7 @@ def gather(box: ToolBox, plan: Plan) -> Sources:
     uniq: dict[str, dict[str, Any]] = {}
     for c in judged + searched:  # 판정 · 인용 근거 먼저, 검색은 뒤에(넘치면 검색부터 잘림)
         uniq.setdefault(c["chunk_id"], c)
-    # 평가(RAGAS 근거 정밀도@K)용: 조각이 어느 도구 호출의 몇 위에서 왔는지 · 근거 서버 점수(검색만). 자르기 전 전부
+    # 검색 기록: 조각이 어느 도구 호출의 몇 위에서 왔는지 · 근거 서버 점수(검색만). 자르기 전 전부
     hits = [
         {
             "call": i,
@@ -392,8 +392,8 @@ def compose(
 ) -> dict[str, Any]:
     """문장 → 화면 답(근거 [k] 다시 매김) + citations + 문장별 상황 값 출처.
 
-    표기가 같은 근거(같은 쪽의 조각 여러 개 · 고시 별표 두 쪽)는 번호 하나로 묶는다(11-09 평가: 「[1] p.76;
-    [2] p.76; [3] p.76」). 묶인 조각은 citations의 chunk_ids · text(이어 붙임)에 남는다.
+    표기가 같은 근거(같은 쪽의 조각 여러 개 · 고시 별표 두 쪽)는 번호 하나로 묶는다(「[1] p.76;
+    [2] p.76; [3] p.76」처럼 되지 않게). 묶인 조각은 citations의 chunk_ids · text(이어 붙임)에 남는다.
     """
     facts = dict(src.facts)
     label_k: dict[str, int] = {}
@@ -490,7 +490,7 @@ def answer(
     trace["sources"] = {
         "facts": len(src.facts),
         "chunks": [c["chunk_id"] for c in src.chunks],
-        # 평가(RAGAS 근거 확보율)용: 답 쓰기에 준 상황 값 전부(D번호 순)와 조각 순위(검색 호출별 rank · score)
+        # 검색 기록: 답 쓰기에 준 상황 값 전부(D번호 순)와 조각 순위(검색 호출별 rank · score)
         "fact_list": [
             {"d": d, "ref": f.ref, "label": f.label, "value": f.value} for d, f in src.facts
         ],
@@ -499,7 +499,7 @@ def answer(
     if llm is not None:
         sentences, insufficient = write_llm(llm, ctx, text, item_code, src, trace, plan.ask)
         if not sentences and (src.facts or src.chunks):
-            # 11-10 평가: 묻는 값(대피 시한 · 추가 대수)이 없으면 EXAONE이 아는 값까지 비우거나, 두 번 다 검사에서
+            # 묻는 값(대피 시한 · 추가 대수)이 없으면 EXAONE이 아는 값까지 비우거나, 두 번 다 검사에서
             # 떨어짐 → 「찾지 못했습니다」 대신 상황 값 문장(질문과 겹치는 것 먼저)으로 답한다
             sentences, _ = write_rules(src, limit=4, question=text)
             insufficient = filter_insufficient(insufficient, text, sentences)

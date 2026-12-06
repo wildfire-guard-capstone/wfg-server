@@ -405,7 +405,7 @@ def resolve(ctx: Context, name: str, emd: str = "") -> list[dict[str, Any]]:
 
 # 기관을 말하지 않은 투입 수를 넣을 칸. 규칙 엔진은 기관별 칸을 더해 합계를 다시 계산하므로(엔진 입력
 # deployed_of는 total을 버림) 합계만 바꾸면 제안서에 반영되지 않는다. 헬기는 「미상」, 인력 · 차량은 「기타」
-# 칸(UNSPECIFIED)에 넣고, 기관을 알게 되면 「미상 헬기 2대는 산림청」처럼 다시 정정한다(11-10 결정).
+# 칸(UNSPECIFIED)에 넣고, 기관을 알게 되면 「미상 헬기 2대는 산림청」처럼 다시 정정한다.
 AGENCY_HINT = {
     "helicopter": "산림청 · 지자체 · 소방 · 군 · 경찰",
     "vehicle": "소방차 · 진화차",
@@ -603,7 +603,7 @@ def _agency_in_text(kind: str, group: str, text: str) -> bool:
 
 
 def merge(llm: Parsed, rules: Parsed, text: str, trace: dict | None = None) -> Parsed:
-    """LLM 해석 + 규칙 해석. LLM은 입력에 없는 것을 고를 수 있으므로(11-09 평가: 「박곡리」 → enum에 있는
+    """LLM 해석 + 규칙 해석. LLM은 입력에 없는 것을 고를 수 있으므로(예: 「박곡리」 → enum에 있는
     「도옥리」, 「군 헬기」 → 지자체) 입력 글로 다시 대조한다.
 
     - 마을: LLM이 고른 이름(「리」 뺀 줄기)이 입력에 있어야 받는다
@@ -640,7 +640,7 @@ def merge(llm: Parsed, rules: Parsed, text: str, trace: dict | None = None) -> P
         ):
             dropped.append(f"sum:{d.kind}")
             continue
-        # 같은 변화를 되풀이해 내면(11-11 실험: 「헬기 1대 추가」가 두세 번) 한 번만 받는다.
+        # 같은 변화를 되풀이해 내면(예: 「헬기 1대 추가」가 두세 번) 한 번만 받는다.
         # 입력에 그 구절이 정말 여러 번 있으면(규칙이 센 만큼) 그만큼은 받는다
         same_key = (d.kind, d.group, d.mode, d.count, _stem(d.village), d.emd, d.value)
         seen[same_key] = seen.get(same_key, 0) + 1

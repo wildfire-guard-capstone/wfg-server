@@ -214,7 +214,7 @@ def stage_table(item: dict[str, Any], common: dict[str, Any]) -> list[dict[str, 
 
 
 def commander_table(common: dict[str, Any]) -> list[dict[str, Any]]:
-    """S1 지휘권 인계: 지휘권자가 넘어가는 구간(RE-1 steps). 넘어가지 않으면 없음."""
+    """S1 지휘권 인계: 지휘권자가 넘어가는 구간(steps). 넘어가지 않으면 없음."""
     steps = [s for s in (common.get("commander") or {}).get("steps") or [] if s.get("title")]
     if not steps:
         return []

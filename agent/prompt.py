@@ -206,8 +206,8 @@ def rule_parts(
         head.append(f"지금 단계(판정 기준): {common['current_stage']}")
     cm = common.get("commander") or {}
     if cm.get("now"):
-        # RE-1(main #55)의 올라가는 구간(steps: 지휘권자 · 시각 · 이유)을 함께 — 「지금 → 다음」만 주면 S1 밖 항목이
-        # 「5시간 뒤 이관」으로 씀(11-19 p1p3 시범: S1만 13:50 ~ 14:50, S2 · S4 · S6은 「5시간 뒤」)
+        # 올라가는 구간(steps: 지휘권자 · 시각 · 이유)을 함께 — 「지금 → 다음」만 주면 S1 밖 항목이
+        # 시각 없이 「5시간 뒤 이관」으로 쓴다
         steps = [
             f"{s.get('title', '')}({s.get('at', '')}"
             + (f", {s['why']}" if s.get("why") else "")

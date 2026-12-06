@@ -13,7 +13,7 @@ from pyproj import Transformer
 from app.weather.base import HOURS, KST, Weather, check_weather
 
 # 격자 이름 → 덱 namelist에서 그 래스터 이름을 가리키는 키.
-# ws = mph(시간 안 가장 센 1분 풍속, 덱 A′ 기준), wd = °(불어오는 쪽), m1 · m10 · m100 = %
+# ws = mph(시간 안 가장 센 1분 풍속), wd = °(불어오는 쪽), m1 · m10 · m100 = %
 NAMELIST_KEYS = {
     "ws": "WS_FILENAME",
     "wd": "WD_FILENAME",
@@ -43,9 +43,8 @@ class ElmfireWeatherInput:
     # 0시 1시간 앞(t0 − 1시간) 밴드: GRID_KEYS → (행, 열). 있으면 ELMFIRE 밴드 1로 앞에 붙인다.
     # ELMFIRE는 시각 T의 기상을 밴드 floor(T/Δ) · floor(T/Δ)+1로 F = (T − (ITLO−1)Δ)/Δ 만큼
     # 섞는데(elmfire_level_set.f90 842 ~ 846), 첫 1시간만 F가 0 ~ 1(보간)이고 그 뒤는 1 ~ 2(앞
-    # 두 밴드 추세를 연장)다. 시연 덱(밴드 1 = 11:00)은 1보부터 늘 뒤쪽으로 계산됐고 A′ 성능도
-    # 그 결과다. 0시부터 자르면 첫 1시간이 보간으로 바뀌어 결과가 달라지므로(1보 P1 116 → 107 ha)
-    # 한 밴드를 앞에 붙여 시연과 같은 계산을 만든다. 없으면(덱 첫 시각 등) 0시부터 — 시연도 같다
+    # 두 밴드 추세를 연장)다. 0시부터 자르면 첫 1시간이 보간으로 바뀌어 덱 기상과 결과가 달라지므로
+    # 한 밴드를 앞에 붙여 같은 계산을 만든다. 없으면(덱 첫 시각 등) 0시부터 계산한다
     lead: dict[str, np.ndarray] | None = None
 
 

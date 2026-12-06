@@ -16,9 +16,9 @@ LABEL_REF = re.compile(r"\[([^\[\]\d][^\[\]]*)\]")
 # 자료 번호 · 내부 말: 「D18」(한글이 바로 붙어도), 「[상황 값]」, 「insufficient」 …
 META = re.compile(
     r"(?<![A-Za-z])D\d{1,3}(?!\d)|상황\s?값|근거\s?문서|자료\s?번호|도구\s?결과|JSON|insufficient|data_refs?|docs\b"
-    r"|빠진\s?정보|MVP"  # 11-10 평가: 「진화예상시간은 (빠진 정보)로 …」 「MVP에서 제외되어 …」
+    r"|빠진\s?정보|MVP"  # 예: 「진화예상시간은 (빠진 정보)로 …」 「MVP에서 제외되어 …」
 )
-# 11-10 평가: 「위험에 노출됩니다입니다」(끝맺음 겹침), 「5시간 뒤(P5)」(내부 코드) → 지우고 내보낸다
+# 예: 「위험에 노출됩니다입니다」(끝맺음 겹침), 「5시간 뒤(P5)」(내부 코드) → 지우고 내보낸다
 DOUBLE_END = re.compile(r"(니다)입니다(?=[\s.\"'」』)]|$)")
 INNER_CODE = re.compile(r"\s?\(\s?[PpSsEe]\d{1,2}\s?\)")
 END = re.compile(r"(?:다|요|오|까)[\"'」』)]*$")
@@ -28,7 +28,7 @@ NEGATED = re.compile(
     r"없어|없습니다|없으|없는지|있는지|모릅|알\s?수\s?없|판단할\s?수\s?없|판단하지\s?않|정하지\s?않|단정|확인할\s?수\s?없|기준(?:이|은)?\s?없|정보(?:가|는)?\s?없"
     r"|명시되어\s?있지\s?않|나와\s?있지\s?않|확인되지\s?않|빠져\s?있"
 )
-# 「~이다 · ~한다」 → 「~입니다 · ~합니다」(11-10 평가: 한 답 안에서 말투가 섞임)
+# 「~이다 · ~한다」 → 「~입니다 · ~합니다」(한 답 안에서 말투가 섞이지 않게)
 PLAIN_END = re.compile(r"(이|한|된|있|없|했|였)다(?=[\s.]*$)")
 PLAIN_POLITE = {
     "이": "입니",
@@ -56,7 +56,7 @@ FORBID: list[tuple[re.Pattern[str], str]] = [
         ),
         "추가 투입 대수 · 인원은 산정 기준이 없어 쓰지 마십시오",
     ),
-    (  # 11-10 평가: 「사전대피 지시는 … 5시간 기준 도달 예상 지역에 대한 조치이다」
+    (  # 예: 「사전대피 지시는 … 5시간 기준 도달 예상 지역에 대한 조치이다」
         re.compile(r"사전\s?대피.{0,60}(?<![~∼\-])5\s?시간\s?(?:기준|이내|안|범위|도달)"),
         "사전대피는 잠재 위험구역(5~8시간 안에 닿는 곳) 조치입니다. 5시간 기준이라고 쓰지 마십시오",
     ),
@@ -217,8 +217,8 @@ def _shares(a: set[str], b: set[str]) -> bool:
     return any(x[:2] == y[:2] or x in y or y in x for x in a for y in b)
 
 
-# 질문 말투 → 자료에 쓰는 낱말(11-10 평가 5차: 「헬기를 몇 대 더 불러야 해?」의 답
-# 「추가 투입 대수 … 판단할 수 없습니다」를 질문과 안 겹친다고 뺌)
+# 질문 말투 → 자료에 쓰는 낱말(예: 「헬기를 몇 대 더 불러야 해?」의 답
+# 「추가 투입 대수 … 판단할 수 없습니다」를 질문과 안 겹친다고 빼지 않게)
 ASK_HINTS: list[tuple[re.Pattern[str], set[str]]] = [
     (re.compile(r"몇\s?(?:대|명|곳|개)|얼마나|수량"), {"대수", "인원", "수량", "산정"}),
     (
@@ -243,7 +243,7 @@ def asked_words(question: str) -> set[str]:
 def filter_insufficient(
     items: list[str], question: str, sentences: list[dict[str, Any]], limit: int = 2
 ) -> list[str]:
-    """질문과 상관없는 것(11-09 평가: 어느 질문에나 「추가 투입 헬기 대수」), 이미 문장으로 「없다」고 쓴 것은 뺀다."""
+    """질문과 상관없는 것(예: 어느 질문에나 붙는 「추가 투입 헬기 대수」), 이미 문장으로 「없다」고 쓴 것은 뺀다."""
     q = asked_words(question)
     said = [s["text"] for s in sentences if NEGATED.search(s["text"])]
     out = []
@@ -267,13 +267,13 @@ SUBJECT_STOP = ("판단", "없", "있", "명시", "확인", "일부", "사용", 
 
 def unasked_unknown(text: str, asked: str) -> bool:
     """「헬기 운항 가능 여부 · 추가 투입 대수 · 최대순간풍속 등은 정보가 없어 판단할 수 없습니다」처럼
-    없다고 말하는 문장의 주어가 질문(asked)과 겹치지 않는가 — 11-10 평가 4차: 묻지도 않은 빠진 정보를
-    재난문자 · 지휘권 · 도로 답 끝마다 붙임. 겹치지 않으면 그 문장은 뺀다."""
+    없다고 말하는 문장의 주어가 질문(asked)과 겹치지 않는가. 묻지도 않은 빠진 정보를
+    재난문자 · 지휘권 · 도로 답 끝마다 붙이지 않게, 겹치지 않으면 그 문장은 뺀다."""
     m = UNKNOWN_SAY.search(text)
     if not m or not asked:
         return False
     subject = {w for w in _words(text[: m.start()]) if not w.startswith(SUBJECT_STOP)}
-    # 주어가 없는 「자료에 없는 정보는 판단할 수 없습니다」는 아무것도 알려 주지 않는 군말이라 뺀다(6차)
+    # 주어가 없는 「자료에 없는 정보는 판단할 수 없습니다」는 아무것도 알려 주지 않는 군말이라 뺀다
     return not subject or not _shares(subject, asked_words(asked))
 
 

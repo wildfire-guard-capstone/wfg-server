@@ -48,8 +48,7 @@ def slot_value(g: dict[str, Any], group: str, key: str) -> int:
 
 GROUP_NAMES = {"helicopter": "헬기", "vehicle": "차량", "crew": "인력"}
 GROUP_UNITS = {"helicopter": "대", "vehicle": "대", "crew": "명"}
-# 규칙 엔진 항목 이름(rules.items.*.NAME)과 같게 둔다 — 시험이 맞춰 본다. 옛 14항목 번호(E5 도로 · E6 재난문자)가 남아
-# 있어 「도로 통제」 질문이 재난문자 항목(E5)으로 가던 것을 11-19에 바로잡음(E4 = 대피소 + 도로, E5 = 재난문자, E6 = 기관 요청)
+# 규칙 엔진 항목 이름(rules.items.*.NAME)과 같게 둔다(E4 = 대피소 + 도로, E5 = 재난문자, E6 = 기관 요청).
 ITEM_NAMES = {
     "S1": "대응단계 판단·격상 검토·지휘권 인계",
     "S2": "진화 우선지역·보호대상·시설 보호",

@@ -60,7 +60,7 @@ PLAN_SYSTEM = """당신은 산불 대응 AI 어시스턴트의 도구 선택기�
   「누가 · 어디로 · 언제」가 이번 상황의 사람 · 장소 · 시각을 묻는 것이면 규정이 아니라 값입니다.
   [지정 항목]이 있으면 「이 항목 · 이거 · 여기」는 그 항목을 가리킵니다."""
 
-# 묻는 것(답의 꼴) — 11-19 의도 판별 비교: 33B 도구 선택 호출에 칸 하나(정확도 0.824, 이유 = 확인으로 합치면 0.905).
+# 묻는 것(답의 꼴): 도구 선택 호출에 칸 하나로 함께 받는다.
 # 받을 자료는 정하지 않는다(그건 도구 · 지정 항목이 정함) — 꼴을 잘못 골라도 틀린 사실이 들어가지 않게.
 ASKS = ("값", "이유", "할 일", "규정", "확인")
 ASK_FORM = {
@@ -100,7 +100,7 @@ def plan_messages(
 
 
 def plan_schema() -> dict[str, Any]:
-    """ask를 맨 앞에(묻는 것을 먼저 정하고 도구를 고름 — 11-19 비교에서 이 순서로 Q16이 판정 도구까지 불렀음)."""
+    """ask를 맨 앞에(묻는 것을 먼저 정하고 도구를 고른다)."""
     return {
         "type": "object",
         "properties": {
@@ -220,7 +220,7 @@ def answer_schema(n_facts: int, n_chunks: int) -> dict[str, Any]:
     return {
         "type": "object",
         "properties": {
-            "sentences": {  # 11-10 평가: 묻는 값이 없으면 아는 값까지 비우고 insufficient만 냄 → 자료가 있으면 1개 이상
+            "sentences": {  # 자료가 있으면 1개 이상(묻는 값이 없다고 아는 값까지 비우지 않게)
                 "type": "array",
                 "minItems": 1 if n_facts or n_chunks else 0,
                 "maxItems": MAX_SENTENCES,

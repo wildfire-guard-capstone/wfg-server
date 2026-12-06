@@ -236,7 +236,7 @@ class Agent:
         parts: bool = False,
     ):
         """k = 검색 근거 수(C2 · C3 같음). k_naive는 k의 다른 이름(주면 k 대신 쓴다).
-        parts = 소제목 형식(BLUF, 제품 C3 전용 — 앱 · 시범 실행이 켠다. C1 · C2와 평가 재현은 끈 채로 기본 흐름)."""
+        parts = 소제목 형식(C3 전용, 앱이 켠다. C1 · C2는 끈 채로 기본 흐름)."""
         if condition not in prompt.CONDITIONS:
             raise ValueError(f"condition은 {prompt.CONDITIONS} 가운데 하나: {condition}")
         if parts and condition != "C3":
@@ -634,7 +634,7 @@ class Agent:
         item_id: str = "",
         codes_ok: set[str] | None = None,
     ) -> tuple[list[dict[str, Any]], list[str], list[dict[str, Any]]]:
-        """판단 근거 문장 검사(제안과 같은 검사, 사용자 11-24) → (남은 문장, 문제, 뺀 문장).
+        """판단 근거 문장 검사(제안과 같은 검사) → (남은 문장, 문제, 뺀 문장).
         「판정 값」 · 맺는 문장 = 값 대조(출처 없음), 「기준」 = 값 대조 + 발췌 ID + quote가 그 원문에 있는가.
         문장 속 발췌 ID · 출처 괄호 · 머리 기호는 먼저 지운다(tidy_basis — 그것 때문에 문장을 버리지 않음)."""
         kept, errs, removed = [], [], []
@@ -797,7 +797,7 @@ class Agent:
                     keep.append(s)
                 facts[step] = " ".join(keep)
             facts_text = " ".join(facts.values())
-            # 소제목별: show가 false면 내용을 버린다(사용자 11-24: 소제목 나타남 = LLM True/False)
+            # 소제목별: show가 false면 내용을 버린다(소제목을 보일지는 LLM이 True/False로 정한다)
             flat: list[tuple[str, int, dict[str, Any]]] = []
             hidden_filled = []
             for t in titles:

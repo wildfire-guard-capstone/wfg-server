@@ -83,7 +83,7 @@ def list_corrections(
 
 
 # 투입 칸 ↔ 자원 테이블(resources.kind · resource_bases.org_type). 군 · 경찰 · 미상 · 기타 · 인력은 자원
-# 테이블에 없어 상한을 두지 않는다(11-10 결정: 상한은 자원 테이블 기준)
+# 테이블에 없어 상한을 두지 않는다(상한은 자원 테이블 기준)
 CAPACITY_SLOTS = {
     "helicopter.forest": ("HELICOPTER", ("forest",)),
     "helicopter.local": ("HELICOPTER", ("local_lease", "local")),

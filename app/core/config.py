@@ -5,7 +5,7 @@ from urllib.parse import quote
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-LOCAL_DATABASE_URL = "postgresql+psycopg://wfg:wfg@localhost:5432/wfg"  # docker-compose.yml db
+LOCAL_DATABASE_URL = "postgresql+psycopg://user:password@localhost:5432/wfg"  # 예시 값
 
 
 class Settings(BaseSettings):
@@ -65,7 +65,7 @@ class Settings(BaseSettings):
 
     # AI 어시스턴트(AI-01): rules = LLM 없이 규칙만, exaone = vLLM(EXAONE) + 근거 서버.
     assistant: str = "rules"
-    llm_url: str = "http://127.0.0.1:8031"
+    llm_url: str = "http://127.0.0.1:8001"
     llm_model: str = "exaone-4.5-33b-awq"
     llm_timeout_s: float = 120
     # 어시스턴트는 비우면 검색 없이 제안서가 인용한 원문만 쓴다. 제안 작성기 agent에는 꼭 필요하다

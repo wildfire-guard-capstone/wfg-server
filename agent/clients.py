@@ -23,7 +23,7 @@ def _post(url: str, body: dict, timeout: float) -> dict:
 
 @dataclass
 class Evidence:
-    url: str = "http://127.0.0.1:8032"
+    url: str = "http://127.0.0.1:8002"
     timeout: float = 60
 
     def fetch(self, ids: list[str]) -> tuple[list[dict], list[str]]:
@@ -40,7 +40,7 @@ class Evidence:
 
 @dataclass
 class LLM:
-    url: str = "http://127.0.0.1:8031"
+    url: str = "http://127.0.0.1:8001"
     model: str = "exaone-4.5-33b-awq"
     timeout: float = 900
     calls: list[dict] = field(default_factory=list)  # 호출 기록(토큰 · 시간)

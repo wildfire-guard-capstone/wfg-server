@@ -1,6 +1,4 @@
-"""위험도 기준표: AI Hub 「32. 산불 확산 위험 추론 데이터_위험도 기준.csv」의
-변수 · 구간 · 가중치.
-"""
+"""위험도 기준표: 변수 · 구간 · 가중치."""
 
 from dataclasses import dataclass, replace
 
@@ -19,12 +17,12 @@ _OPS = {
 @dataclass(frozen=True)
 class Variable:
     key: str
-    name: str  # 화면 이름(CSV 이름)
+    name: str  # 화면 이름(기준표 이름)
     axis: str  # W 기상 · T 지형 · F 연료 · I 인프라
-    weight: float  # CSV 가중치
+    weight: float  # 기준표 가중치
     unit: str
     rule: tuple[Cond, Cond, Cond, Cond] | None  # None = 범주 · 각도(등급을 따로 매김)
-    csv: str  # CSV 구간 글자(문서 · 화면용)
+    csv: str  # 기준표 구간 글자(문서 · 화면용)
 
 
 CSV_VARIABLES: tuple[Variable, ...] = (
@@ -104,7 +102,7 @@ CSV_VARIABLES: tuple[Variable, ...] = (
     ),
     Variable(
         "slope",
-        "경사도",  # CSV 이름 「경사도_up」 — 방향을 보지 않는 경사
+        "경사도",  # 기준표 이름 「경사도_up」 — 방향을 보지 않는 경사
         "T",
         0.08,
         "°",
@@ -252,7 +250,7 @@ def _merged_weight(v: Variable) -> float:
     return round(v.weight + extra, 6)
 
 
-# 위험도에 쓰는 20개(가중치 = CSV 값, 경사도만 지형복잡도 0.03을 합친 0.11)
+# 위험도에 쓰는 20개(가중치 = 기준표 값, 경사도만 지형복잡도 0.03을 합친 0.11)
 VARIABLES: tuple[Variable, ...] = tuple(
     replace(v, weight=_merged_weight(v)) for v in CSV_VARIABLES if v.key not in DROPPED_KEYS
 )
@@ -267,7 +265,7 @@ STATIC_KEYS = tuple(k for k in GRID_KEYS if k not in DROPPED_KEYS)
 WEATHER_KEYS = ("temp", "precip", "wind", "humidity", "pressure", "ground_temp", "rain_7d")
 AXES = {"W": "기상", "T": "지형", "F": "연료", "S": "규모", "I": "인프라", "E": "노출"}
 
-# 팀 추가 변수(AI Hub CSV 밖)
+# 추가 변수(기준표 밖)
 # 불이 커지거나 마을에 가까워질수록 오르는 합산 변수.
 # 면적 = 불의 규모(위해 H 쪽 「S 규모」 축): 범위가 넓다는 것은 기상 · 연료가 낳은
 # 결과라 노출에 두면 같은 원인을 두 번 센다(강풍 → H↑ · 범위↑ → X↑).
@@ -287,7 +285,7 @@ EXPOSURE_VARIABLES: tuple[Variable, ...] = (
 EXPOSURE_BY_KEY = {v.key: v for v in EXPOSURE_VARIABLES}
 
 # R = √(위해 H × 노출 X) (UNDRR 「위험 = 위해 × 노출 × 취약성」)
-# H = 불이 얼마나 크고 사나운가(기상 · 지형 · 연료 21개 AI Hub 가중치 + 예측 범위 면적)
+# H = 불이 얼마나 크고 사나운가(기상 · 지형 · 연료 21개 기준표 가중치 + 예측 범위 면적)
 # X = 그 불 앞에 누가 있고 얼마나 막을 수 있나(P5 + 1 km 안 주택 · 취약계층, 소방서 거리)
 HAZARD_AXES = ("W", "T", "F", "S")
 EXPOSURE_AXES = ("I", "E")
@@ -311,7 +309,7 @@ def houses_grade(n: float) -> float:
 # 0.88(뺀 3개 0.09 중 0.03은 경사도에 합침)
 CSV_WEIGHT_SUM = round(sum(v.weight for v in VARIABLES), 6)
 
-# 수종종류 등급(CSV 순서). 연료가 없는 칸(시가지 · 논밭 · 물 · 나지)은 1등급
+# 수종종류 등급(기준표 순서). 연료가 없는 칸(시가지 · 논밭 · 물 · 나지)은 1등급
 FUEL_TYPE_GRADE = {"활엽수림": 1, "혼효림": 2, "관목림": 3, "침엽수림": 4, "초지": 5, "비연소": 1}
 
 
@@ -338,7 +336,7 @@ def grade(key: str, values) -> np.ndarray:
 def aspect_grade(aspect_deg, flat=None) -> np.ndarray:
     """사면방향(°, 북 = 0 시계방향, 경사면이 바라보는 쪽) → 등급.
 
-    CSV: 북(337.5~22.5] 1 · 북동~동(22.5~112.5] 2 · 서~북서(247.5~337.5] 3 ·
+    기준표: 북(337.5~22.5] 1 · 북동~동(22.5~112.5] 2 · 서~북서(247.5~337.5] 3 ·
     남동(112.5~167.5] · 남서(202.5~247.5] 4 · 남(167.5~202.5] 5.
     평지(flat = True, 방향 없음)는 3 — 해를 받는 정도가 모든 방향의 가운데라서.
     """

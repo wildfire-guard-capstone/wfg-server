@@ -113,9 +113,9 @@ def fuel_type_grade(type_id: np.ndarray) -> np.ndarray:
 
 
 def canopy_height_grade(height_m: np.ndarray, cover_pct: np.ndarray) -> np.ndarray:
-    """수관높이 등급. 수관이 없는 칸(피복률 0 또는 높이 0)은 1 — 수관화로 번질 숲이 없다(F-5).
+    """수관높이 등급. 수관이 없는 칸(피복률 0 또는 높이 0)은 1 — 수관화로 번질 숲이 없다.
 
-    CSV는 「낮을수록 위험(≤6 m = 5)」이라 그대로 읽으면 풀밭 · 논밭이 5등급이 된다.
+    기준표는 「낮을수록 위험(≤6 m = 5)」이라 그대로 읽으면 풀밭 · 논밭이 5등급이 된다.
     """
     from risk.criteria import grade
 

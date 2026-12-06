@@ -15,7 +15,7 @@ Geometry = dict[str, Any]  # GeoJSON geometry, EPSG:4326, [경도, 위도]
 
 
 class In(BaseModel):
-    """요청 본문. 명시하지 않은 필드는 422(명세 2.1)."""
+    """요청 본문. 명시하지 않은 필드는 422."""
 
     model_config = ConfigDict(extra="forbid")
 

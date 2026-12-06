@@ -38,7 +38,7 @@ class ElmfireWeatherRequest:
 class ElmfireWeatherInput:
     t0: datetime  # 기상 0시(한국 시간) = grids 첫 밴드 시각
     grids: dict[str, np.ndarray]  # GRID_KEYS → (9, 행, 열) float32, 덱 기상 격자
-    weather: Weather  # 발화점 칸 9시간(명세 Weather + hours[].wind_max_1min) → predictions.weather
+    weather: Weather  # 발화점 칸 9시간(Weather + hours[].wind_max_1min) → predictions.weather
     meta: dict[str, Any] = field(default_factory=dict)  # 출처 · 관측소 · 덱 밴드 → 이벤트 로그
     # 0시 1시간 앞(t0 − 1시간) 밴드: GRID_KEYS → (행, 열). 있으면 ELMFIRE 밴드 1로 앞에 붙인다.
     # ELMFIRE는 시각 T의 기상을 밴드 floor(T/Δ) · floor(T/Δ)+1로 F = (T − (ITLO−1)Δ)/Δ 만큼
@@ -109,7 +109,7 @@ def check_input(inp: ElmfireWeatherInput, profile: Mapping[str, Any]) -> Elmfire
 
     1. 격자 5개가 다 있고 (9, 행, 열) = 덱 기상 격자 크기, 빈 값 없음
     2. 풍속 0 이상 · 풍향 0 ~ 360 · 연료수분 0 ~ 100 %
-    3. 발화점 9시간이 명세 Weather 모양이고 첫 시각 = 격자 0시
+    3. 발화점 9시간이 Weather 모양이고 첫 시각 = 격자 0시
     """
     shape = (HOURS + 1, profile["height"], profile["width"])
     for k in GRID_KEYS:  # 1

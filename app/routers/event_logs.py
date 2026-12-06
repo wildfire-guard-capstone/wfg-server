@@ -1,4 +1,4 @@
-"""LOG-01 이벤트 로그(읽기 전용)."""
+"""이벤트 로그(읽기 전용)."""
 
 from datetime import datetime
 
@@ -28,7 +28,7 @@ def list_logs(
     cursor: str | None = None,
     limit: int = LIMIT,
 ):
-    """LOG-01. 최신순. 지휘권자 = 관할 산불의 로그, 전산 관리자 = 산불을 안 고르면
+    """최신순. 지휘권자 = 관할 산불의 로그, 전산 관리자 = 산불을 안 고르면
     인증 · 계정 · 자원 관리 로그(산불과 상관없는 것)."""
     if incident_id is None and user.role is UserRole.COMMANDER:
         raise ApiError(

@@ -1,10 +1,10 @@
-"""진화자원 · 기지 관리(전산 관리자): RES-03 ~ 05 · BASE-02 ~ 04.
+"""진화자원 · 기지 관리(전산 관리자): 등록 · 수정 · 삭제.
 
 검사 → 바꾸기만 한다. 커밋 · 이벤트 로그는 라우터가 한다.
 - 자원: 이름 유일, 기지가 있어야 하고, 투입(DEPLOYED)이면 진행 중인 산불에 연결해야 한다
   (DB 제약 deployed_has_incident). 다른 상태로 바꾸면 연결은 풀린다
 - 기지: 이름 유일, 관할은 시도 · 시군구만, 위치는 모를 수 있다(null).
-  자원이 남아 있거나 지난 제안서가 가리키는 기지는 지우지 않는다(명세 Q-10)
+  자원이 남아 있거나 지난 제안서가 가리키는 기지는 지우지 않는다
 """
 
 from typing import Any
@@ -37,7 +37,7 @@ def get_resource(session: Session, resource_id: int) -> Resource:
 
 
 def check_attrs(attrs: dict[str, Any]) -> None:
-    """capacity_l(담수량 · 물탱크 용량)은 있으면 0 이상 숫자(명세 RES-03)."""
+    """capacity_l(담수량 · 물탱크 용량)은 있으면 0 이상 숫자."""
     value = attrs.get("capacity_l")
     if "capacity_l" not in attrs:
         return
@@ -114,7 +114,7 @@ def update_resource(session: Session, resource: Resource, changes: dict[str, Any
 
 
 def delete_resource(session: Session, resource: Resource) -> None:
-    """행을 실제로 지운다(계정 회수와 다름, 명세 RES-05)."""
+    """행을 실제로 지운다(계정 회수와 다름)."""
     session.delete(resource)
     session.flush()
 

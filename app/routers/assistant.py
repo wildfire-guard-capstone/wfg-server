@@ -1,6 +1,6 @@
 # ruff: noqa: E501
-"""AI-01 질의응답 · 정정 확인안, AI-02 질의응답 이력, COR-01 정정 저장, COR-02 정정 이력,
-PROP-05 정정 미반영 제안 재생성. 모두 통합지휘권자만(분석서 F-29 · F-30)."""
+"""질의응답 · 정정 확인안, 질의응답 이력, 정정 저장, 정정 이력,
+정정 미반영 제안 재생성. 모두 통합지휘권자만."""
 
 from typing import Annotated, Any
 
@@ -28,7 +28,7 @@ Commander = require_roles("COMMANDER")
 def post_message(
     incident_id: IncidentId, body: AssistantMessageIn, request: Request, user: Commander, db: Db
 ):
-    """AI-01. 질문이면 답(저장, type ANSWER), 상황 변화면 정정 확인안(저장 안 함, type
+    """질문이면 답(저장, type ANSWER), 상황 변화면 정정 확인안(저장 안 함, type
     CORRECTION_PREVIEW), 정정할 수 없는 말이면 type UNSUPPORTED. 여러 턴 문맥은 없다."""
     incident = load_incident(db, user, incident_id)
     data = svc.ask(
@@ -51,7 +51,7 @@ def list_messages(
     cursor: str | None = None,
     limit: int = LIMIT,
 ):
-    """AI-02. 저장한 질문 · 답만 id 내림차순(정정 입력 · 취소한 확인안은 없음)."""
+    """저장한 질문 · 답만 id 내림차순(정정 입력 · 취소한 확인안은 없음)."""
     load_incident(db, user, incident_id)
     after = decode_cursor(cursor, 1)
     rows = repo.list_qa(db, incident_id, before_id=int(after[0]) if after else None, limit=limit)
@@ -86,9 +86,9 @@ def confirm_correction(
     session_factory: SessionFactory,
     idempotency_key: Annotated[str | None, Header()] = None,
 ):
-    """COR-01. 확인안 토큰만 받는다(화면이 변경안을 다시 쓰지 않음). 정정 저장이 먼저이고, 예측이
+    """확인안 토큰만 받는다(화면이 변경안을 다시 쓰지 않음). 정정 저장이 먼저이고, 예측이
     있으면 같은 예측으로 제안서를 다시 만드는 작업을 돌려준다. 작업을 시작하지 못해도(다른 계산 중)
-    정정은 저장되고 proposal_stale = true · proposal_operation = null → PROP-05로 다시 한다.
+    정정은 저장되고 proposal_stale = true · proposal_operation = null → 제안 재생성으로 다시 한다.
     같은 토큰을 두 번 보내면 상황 버전이 바뀌어 409 STALE_SITUATION(중복 저장 없음)."""
     load_incident(db, user, incident_id)
     row, revision = svc.confirm(db, user, incident_id, body.confirmation_token)
@@ -114,7 +114,7 @@ def list_corrections(
     cursor: str | None = None,
     limit: int = LIMIT,
 ):
-    """COR-02. 확인한 정정만 id 내림차순."""
+    """확인한 정정만 id 내림차순."""
     load_incident(db, user, incident_id)
     after = decode_cursor(cursor, 1)
     rows = repo.list_corrections(
@@ -138,7 +138,7 @@ def regenerate(
     session_factory: SessionFactory,
     idempotency_key: Annotated[str | None, Header()] = None,
 ):
-    """PROP-05. 새 예측 없이 최신 예측 + 지금 상황으로 제안서를 다시 만든다.
+    """새 예측 없이 최신 예측 + 지금 상황으로 제안서를 다시 만든다.
     정정이 아직 반영되지 않았거나(정정 뒤 생성 실패 재시도), 최신 예측의 제안서가 없을 때(예측 뒤
     생성 실패 재시도). 제안서가 없는데 새 화선이 보고됐으면 다시 만들지 않는다 — 예측부터 다시 한다."""
     incident = load_incident(db, user, incident_id)

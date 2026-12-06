@@ -1,4 +1,4 @@
-"""`stage` 묶음: 현재 · P5 대응단계(J3 · J4), 추세, 단계 변화."""
+"""`stage` 묶음: 현재 · P5 대응단계, 추세, 단계 변화."""
 
 from typing import Any
 

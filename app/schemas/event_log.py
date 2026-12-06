@@ -1,4 +1,4 @@
-"""이벤트 로그 DTO(명세 4절)."""
+"""이벤트 로그 DTO."""
 
 from typing import Any
 

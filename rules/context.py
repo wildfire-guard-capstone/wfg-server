@@ -47,7 +47,7 @@ class Inputs:
     generated_at: datetime  # 제안서 생성 시각
     reader: str  # 읽는 사람 직함(로그인 사용자, 예: 의성군수)
     prev_stage: Stage | None  # 직전 제안서의 현재 단계(`proposals.judged_stage`), 첫 제안서면 None
-    ranges: Sequence[BaseGeometry]  # P0(현재 화선, 없으면 발화점) ~ P8, R-01
+    ranges: Sequence[BaseGeometry]  # P0(현재 화선, 없으면 발화점) ~ P8
     ignition: BaseGeometry  # 발화점(공중 동원 반경 · 거리의 기준점)
     wind_ms: Mapping[int, float]  # 0시 뒤 몇 시간 → 풍속(m/s)
     wind_deg: Mapping[int, float]  # 0시 뒤 몇 시간 → 풍향(도, 북 = 0 · 시계 방향)
@@ -108,7 +108,7 @@ class Context:
     field: Mapping[int, VillageField]
     sunset: datetime  # 0시 뒤 처음 오는 일몰
     sunrise: datetime  # 0시 뒤 처음 오는 일출
-    now_is_night: bool  # 0시가 밤인가(J2)
+    now_is_night: bool  # 0시가 밤인가
     inputs: Inputs  # 묶음이 자기 주제의 자료를 읽을 때(지도 자료 · 현장 입력)
 
     @property

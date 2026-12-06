@@ -1,4 +1,4 @@
-"""계산 작업(Operation, 명세 PRED-01 · 05): 예측처럼 오래 걸리는 일의 진행 상태.
+"""계산 작업(Operation): 예측처럼 오래 걸리는 일의 진행 상태.
 
 메모리에만 둔다 — 서버를 다시 켜면 사라지고, 서버가 여러 개면 서로 모른다.
 """
@@ -78,9 +78,3 @@ def update(op: Operation, **changes: Any) -> None:
     with _lock:
         for k, v in changes.items():
             setattr(op, k, v)
-
-
-def clear() -> None:
-    """테스트용."""
-    with _lock:
-        _ops.clear()

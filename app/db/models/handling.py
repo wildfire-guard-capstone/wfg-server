@@ -1,4 +1,4 @@
-"""제안 다루기 묶음 — 상황 정정과 AI 질의응답 (DB 설계 2.5)."""
+"""제안 다루기 묶음 — 상황 정정과 AI 질의응답."""
 
 from datetime import datetime
 from typing import Any

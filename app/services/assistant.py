@@ -1,13 +1,13 @@
 # ruff: noqa: E501
-"""AI 어시스턴트(AI-01 · COR-01 · PROP-05): DB → 어시스턴트 Context, 답 저장, 정정 확인 토큰 · 반영 ·
+"""AI 어시스턴트: DB → 어시스턴트 Context, 답 저장, 정정 확인 토큰 · 반영 ·
 제안서 다시 만들기.
 
 - 질문 → 답(assistant 패키지) → qa_messages 1행(답 · 인용 원문 · 문장별 출처). 근거를 못 찾으면
-  이벤트 로그 QA_NO_EVIDENCE(UC-QA-01 E1).
+  이벤트 로그 QA_NO_EVIDENCE.
 - 정정 → 확인안 + 확인 토큰(사용자 · 산불 · 상황 버전 · 원문 · 변경안에 묶은 서명, 10분). 저장하지 않는다.
-- 확인(COR-01) → 토큰 · 상황 버전 · 변경 전 값을 서버 값과 다시 대조 → 한 트랜잭션으로 정정 1행 +
+- 확인 → 토큰 · 상황 버전 · 변경 전 값을 서버 값과 다시 대조 → 한 트랜잭션으로 정정 1행 +
   incidents.situation + 이벤트 로그(SITUATION_CORRECTED) → 커밋 뒤 같은 예측으로 제안서 새 버전
-  (작업 PROPOSAL_REGENERATION). 제안 생성이 실패해도 정정은 남는다(UC-QA-02 E2).
+  (작업 PROPOSAL_REGENERATION). 제안 생성이 실패해도 정정은 남는다.
 """
 
 import copy
@@ -100,7 +100,7 @@ def build_context(db: Session, incident: Incident, proposal: Proposal | None) ->
                     }
                     for i in prev_rows
                 ],
-                # PROP-04 비교와 같은 「변경」 판단(표현만 바뀐 것은 변경 아님)
+                # 버전 비교와 같은 「변경」 판단(표현만 바뀐 것은 변경 아님)
                 "changes": proposal_compare.changes(prev_rows, rows),
             }
     ctx.corrections = [
@@ -175,7 +175,7 @@ def read_token(token: str, *, user_id: int, incident_id: int) -> dict[str, Any]:
     return claims
 
 
-# 질문 · 정정 입력(AI-01)
+# 질문 · 정정 입력
 
 
 def citation_out(qa_id: int, c: dict[str, Any]) -> dict[str, Any]:
@@ -222,7 +222,7 @@ def ask(
     proposal_id: int | None,
     item_code: str | None,
 ) -> dict[str, Any]:
-    """AI-01. 질문이면 답을 저장해 {type: ANSWER, message}, 정정이면 확인안(저장 안 함)."""
+    """질문이면 답을 저장해 {type: ANSWER, message}, 정정이면 확인안(저장 안 함)."""
     if proposal_id is not None:
         proposal = db.get(Proposal, proposal_id)
         if proposal is None or proposal.incident_id != incident.id:
@@ -297,7 +297,7 @@ def ask(
     return {"type": "ANSWER", "message": qa_out(row)}
 
 
-# 정정 확인(COR-01)
+# 정정 확인
 
 
 def _current(situation: dict[str, Any], ch: dict[str, Any]) -> Any:
@@ -345,7 +345,7 @@ def apply_changes(
             dep["reported_at"] = at
         elif ch["target"] == "situation":
             new[ch["item"]] = bool(ch["after"])
-    for g in (new.get("deployed") or {}).values():  # 명세: 묶음이 있으면 total 필수
+    for g in (new.get("deployed") or {}).values():  # 묶음이 있으면 total 필수
         if isinstance(g, dict) and "total" not in g:
             g["total"] = sum(int(v) for v in g.values())
     return new
@@ -354,7 +354,7 @@ def apply_changes(
 def confirm(
     db: Session, user: User, incident_id: int, token: str
 ) -> tuple[SituationCorrection, str]:
-    """COR-01 앞부분: 대조 · 반영 · 커밋. (정정 행, 새 상황 버전). 제안서 작업은 부르는 쪽이 시작한다."""
+    """정정 저장 앞부분: 대조 · 반영 · 커밋. (정정 행, 새 상황 버전). 제안서 작업은 부르는 쪽이 시작한다."""
     claims = read_token(token, user_id=user.id, incident_id=incident_id)
     incident = db.get(Incident, incident_id, with_for_update=True)  # 동시 확인 막기
     if incident.status is IncidentStatus.ENDED:
@@ -411,7 +411,7 @@ def correction_out(row: SituationCorrection) -> dict[str, Any]:
     }
 
 
-# 제안서 다시 만들기(정정 뒤 · PROP-05)
+# 제안서 다시 만들기(정정 뒤)
 
 
 def proposal_missing(db: Session, incident_id: int, prediction_id: int) -> bool:
@@ -433,6 +433,6 @@ def start_regeneration(
     if last is None and not missing:
         return None, None, None
     if missing and incidents.current_perimeter(db, incident_id).version_no > latest[1]:
-        return None, None, None  # 새 화선이 왔으면 옛 예측의 첫 제안서는 만들지 않는다(예측부터)
+        return None, None, None  # 새 화선이 왔으면 이전 예측의 첫 제안서는 만들지 않는다(예측부터)
     op = operations.start("PROPOSAL_REGENERATION", incident_id, user.id)
     return op, latest[0], None if missing else last[0]

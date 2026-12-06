@@ -1,4 +1,4 @@
-"""예측 묶음 — 확산 예측 1회와 P1~P8 (DB 설계 2.3)."""
+"""예측 묶음 — 확산 예측 1회와 P1~P8."""
 
 from datetime import datetime
 from typing import Any

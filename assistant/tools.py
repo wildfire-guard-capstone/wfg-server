@@ -1143,7 +1143,7 @@ class ToolBox:
         r = ToolResult("changes", "직전 제안서 대비 변경 · 최근 정정")
         prev = ctx.previous
         if ctx.has_proposal and prev:
-            # 앱은 제안서 비교 API(PROP-04)와 같은 「변경」 판단을 넣어 준다(표현만 바뀐 것은 변경 아님).
+            # 앱은 제안서 비교 API와 같은 「변경」 판단을 넣어 준다(표현만 바뀐 것은 변경 아님).
             # 없으면(CLI 등) 문장 · 구분을 그대로 비교한다
             kinds = prev.get("changes") or self._text_changes(prev)
             ver = prev.get("version")

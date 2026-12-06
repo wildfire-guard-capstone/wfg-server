@@ -1,4 +1,4 @@
-"""진화자원 · 기지 읽기(DB 설계 2.6)."""
+"""진화자원 · 기지 읽기."""
 
 from typing import Any
 
@@ -67,7 +67,7 @@ def linked_counts(session: Session, incident_id: int) -> dict[str, int]:
 
 
 def release_linked(session: Session, incident_id: int) -> list[Resource]:
-    """산불 종료(INC-04): 이 산불에 투입된 자원을 대기로 돌리고 연결을 푼다.
+    """산불 종료: 이 산불에 투입된 자원을 대기로 돌리고 연결을 푼다.
     풀어 준 자원(id 순)을 돌려준다."""
     rows = list(
         session.scalars(

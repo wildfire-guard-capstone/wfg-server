@@ -147,7 +147,7 @@ class StationField:
                 }
             )
         issued_all = (h.get("issued_at") for fc, _ in fcs.values() if fc for h in fc.values())
-        issued = next((v for v in issued_all if v), None)  # 예보 발표 시각(관측소 모두 같은 회차)
+        issued = next((v for v in issued_all if v), None)  # 예보 발표 시각(관측소 모두 같은 발표)
         lat, lon = request.site
         weather = {
             "source": "KMA_STATIONS",

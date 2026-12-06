@@ -1,4 +1,4 @@
-"""성공 응답 `{data, meta}`와 목록 `Page`(명세 2.2), 요청 id."""
+"""성공 응답 `{data, meta}`와 목록 `Page`, 요청 id."""
 
 import uuid
 from typing import Any

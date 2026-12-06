@@ -1,4 +1,4 @@
-"""PROP-01 버전 목록 · PROP-02 최신 제안서 · PROP-03 특정 버전 · PROP-04 직전 버전 비교.
+"""버전 목록 · 최신 제안서 · 특정 버전 · 직전 버전 비교.
 
 모두 지휘권자만. 다른 산불의 제안서 번호거나 관할 밖이면 404.
 """
@@ -39,7 +39,7 @@ def list_proposals(
     cursor: str | None = None,
     limit: int = LIMIT,
 ):
-    """PROP-01. 최신이 맨 앞(id 내림차순)."""
+    """최신이 맨 앞(id 내림차순)."""
     load_incident(db, user, incident_id)
     after = decode_cursor(cursor, 1)
     rows = proposals.list_proposals(
@@ -52,7 +52,7 @@ def list_proposals(
 
 @router.get("/{incident_id}/proposals/latest", response_model=Envelope[ProposalOut | None])
 def latest_proposal(incident_id: IncidentId, request: Request, user: Commander, db: Db):
-    """PROP-02. 그 산불에서 마지막으로 저장된 제안서. 아직 없으면 data: null."""
+    """그 산불에서 마지막으로 저장된 제안서. 아직 없으면 data: null."""
     load_incident(db, user, incident_id)
     p = incidents.latest_proposal(db, incident_id)
     return ok(request, None if p is None else proposal_view.proposal_out(db, p))
@@ -62,7 +62,7 @@ def latest_proposal(incident_id: IncidentId, request: Request, user: Commander, 
 def get_proposal(
     incident_id: IncidentId, proposal_id: ProposalId, request: Request, user: Commander, db: Db
 ):
-    """PROP-03. PROP-02와 같은 모양. 「변경」은 그 버전의 바로 앞 버전과 비교한 값."""
+    """최신 제안서와 같은 모양. 「변경」은 그 버전의 바로 앞 버전과 비교한 값."""
     load_incident(db, user, incident_id)
     return ok(request, proposal_view.proposal_out(db, _load(db, incident_id, proposal_id)))
 
@@ -71,6 +71,6 @@ def get_proposal(
 def diff_proposal(
     incident_id: IncidentId, proposal_id: ProposalId, request: Request, user: Commander, db: Db
 ):
-    """PROP-04. 바로 앞 버전과 비교해 바뀐 항목만. 첫 버전이면 빈 결과."""
+    """바로 앞 버전과 비교해 바뀐 항목만. 첫 버전이면 빈 결과."""
     load_incident(db, user, incident_id)
     return ok(request, proposal_view.diff_out(db, _load(db, incident_id, proposal_id)))

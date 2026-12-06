@@ -159,7 +159,7 @@ def basic_info(common: dict) -> str:
 
 
 def common_parts(common: dict, raw_table: str = "", condition: str = "C3") -> list[str]:
-    """회차 안 모든 항목이 같은 앞부분(접두 캐시): 읽는 사람 → 산불 기본 정보 → 없는 자료 → (C1 · C2) 원자료 표."""
+    """제안서 한 번에 모든 항목이 같은 앞부분(접두 캐시): 읽는 사람 → 산불 기본 정보 → 없는 자료 → (C1 · C2) 원자료 표."""
     parts = [
         "[읽는 사람]\n" + str(common.get("reader", "")),
         "[산불 기본 정보]\n" + basic_info(common),

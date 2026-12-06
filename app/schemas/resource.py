@@ -1,4 +1,4 @@
-"""진화자원 DTO: Resource · ResourceBase(명세 4절), 상태 집계."""
+"""진화자원 DTO: Resource · ResourceBase, 상태 집계."""
 
 from typing import Any, Literal
 
@@ -32,7 +32,7 @@ class ResourceCount(BaseModel):
 
 class ResourceSummary(BaseModel):
     bases: list[ResourceCount]
-    incident_deployed: dict[str, Any] | None  # 명세: 그 산불의 Situation.deployed(상황 보고 숫자)
+    incident_deployed: dict[str, Any] | None  # 그 산불의 Situation.deployed(상황 보고 숫자)
     # 자원 연결(deployed_incident_id)로 센 헬기 · 차량 수
     incident_linked: dict[str, int] | None
 
@@ -48,7 +48,7 @@ class ResourceBaseOut(BaseModel):
 
 
 class ResourceCreateIn(In):
-    """RES-03. 헬기 · 차량 1대. 투입(DEPLOYED)이면 deployed_incident_id가 꼭 있어야 한다."""
+    """헬기 · 차량 1대. 투입(DEPLOYED)이면 deployed_incident_id가 꼭 있어야 한다."""
 
     kind: KindName
     name: str = Field(min_length=1, max_length=50)
@@ -59,7 +59,7 @@ class ResourceCreateIn(In):
 
 
 class ResourceUpdateIn(In):
-    """RES-04. 보낸 것만 바꾼다(1개 이상). deployed_incident_id만 null을 받는다."""
+    """보낸 것만 바꾼다(1개 이상). deployed_incident_id만 null을 받는다."""
 
     kind: KindName | None = None
     name: str | None = Field(None, min_length=1, max_length=50)
@@ -76,7 +76,7 @@ class ResourceUpdateIn(In):
 
 
 class BaseCreateIn(In):
-    """BASE-02. 위치(geometry)는 Point 또는 null — 모르는 기지도 등록한다."""
+    """위치(geometry)는 Point 또는 null — 모르는 기지도 등록한다."""
 
     name: str = Field(min_length=1, max_length=100)
     org_type: str = Field(min_length=1, max_length=20)
@@ -85,7 +85,7 @@ class BaseCreateIn(In):
 
 
 class BaseUpdateIn(In):
-    """BASE-03. 보낸 것만 바꾼다(1개 이상). geometry만 null을 받고, 관할 목록은 통째로 바꾼다."""
+    """보낸 것만 바꾼다(1개 이상). geometry만 null을 받고, 관할 목록은 통째로 바꾼다."""
 
     name: str | None = Field(None, min_length=1, max_length=100)
     org_type: str | None = Field(None, min_length=1, max_length=20)

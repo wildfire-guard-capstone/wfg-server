@@ -121,7 +121,7 @@ class AwsMinute:
     def fetch(self, stn: str, start: datetime, end: datetime) -> dict[datetime, dict]:
         """한 관측소의 start ~ end 분 자료 → 시간별. 자료가 없으면 빈 dict.
 
-        한 지점은 하루 이내까지 한 번에 받을 수 있다(전체 지점 stn=0은 10분까지 — 명세 tm1).
+        한 지점은 하루 이내까지 한 번에 받을 수 있다(전체 지점 stn=0은 10분까지).
         """
         if end - start > timedelta(days=1):
             raise ValueError("AWS 매분자료는 한 지점에 하루 이내만 받을 수 있습니다")

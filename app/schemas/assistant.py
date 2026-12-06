@@ -1,6 +1,6 @@
-"""AI 어시스턴트 · 상황 정정 요청 본문(명세 AI-01 · COR-01 · PROP-05).
+"""AI 어시스턴트 · 상황 정정 요청 본문.
 
-응답은 서비스(app/services/assistant.py)가 명세 DTO 꼴의 dict로 만든다: ANSWER(QaMessage) ·
+응답은 서비스(app/services/assistant.py)가 DTO 꼴의 dict로 만든다: ANSWER(QaMessage) ·
 CORRECTION_PREVIEW · UNSUPPORTED, Correction.
 """
 

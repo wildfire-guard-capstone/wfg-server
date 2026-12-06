@@ -1,4 +1,4 @@
-"""기상 저장 · 읽기 — weather_hours(05 기상 설계). 같은 발표분은 처음 받은 값 그대로 둔다."""
+"""기상 저장 · 읽기 — weather_hours. 같은 발표분은 처음 받은 값 그대로 둔다."""
 
 from datetime import datetime
 from typing import Any

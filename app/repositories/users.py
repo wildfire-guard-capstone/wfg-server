@@ -1,4 +1,4 @@
-"""계정 읽기 · 쓰기(DB 설계 2.1)."""
+"""계정 읽기 · 쓰기."""
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from app.db.models import User
 from app.db.models.enums import UserRole
 
-LOCK_AFTER = 5  # 연속 실패 5회면 잠금(UC-AUTH-01 E3)
+LOCK_AFTER = 5  # 연속 실패 5회면 잠금
 
 
 def by_login_id(session: Session, login_id: str) -> User | None:

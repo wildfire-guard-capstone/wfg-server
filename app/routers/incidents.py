@@ -1,5 +1,5 @@
-"""INC-01 목록 · INC-02 보고 · INC-03 상세 · INC-04 종료,
-PER-01 화선 버전 목록 · PER-02 실측 화선 보고 · PER-03 현재 실측 화선 정정."""
+"""산불 목록 · 보고 · 상세 · 종료,
+화선 버전 목록 · 실측 화선 보고 · 현재 실측 화선 정정."""
 
 import hashlib
 import json
@@ -35,7 +35,7 @@ from app.services import operations
 
 router = APIRouter(prefix="/incidents", tags=["산불 · 보고"])
 Reader = require_roles("COMMANDER", "VIEWER", "REPORTER")
-# INC-01만 관리자도: 자원을 「투입」으로 바꿀 때 진행 중 산불을 고른다
+# 산불 목록만 관리자도: 자원을 「투입」으로 바꿀 때 진행 중 산불을 고른다
 Lister = require_roles("COMMANDER", "VIEWER", "REPORTER", "ADMIN")
 Reporter = require_roles("REPORTER")
 Commander = require_roles("COMMANDER")
@@ -43,7 +43,7 @@ IncidentId = Annotated[int, Path(gt=0)]
 
 
 def load_incident(db: Session, user: User, incident_id: int) -> Incident:
-    """산불을 읽고 관할을 확인한다. 없거나 관할 밖이면 404(명세 2.3 — 범위 밖은 숨김)."""
+    """산불을 읽고 관할을 확인한다. 없거나 관할 밖이면 404(범위 밖은 숨김)."""
     incident = db.get(Incident, incident_id)
     if incident is None:
         raise not_found("산불을 찾을 수 없습니다.")
@@ -65,7 +65,7 @@ def _refs(db: Session, incident: Incident) -> dict:
         "latest_proposal_id": proposal.id if proposal else None,
         "needs_reprediction": latest is None or perimeter.version_no > latest[1],
         "proposal_stale": stale,
-        # 동시 수정 방지 토큰(명세 2.4 제안). 지금은 최신 정정 id
+        # 동시 수정 방지 토큰. 지금은 최신 정정 id
         "situation_revision": incidents.situation_revision(db, incident.id),
     }
 
@@ -144,7 +144,7 @@ def list_incidents(
     cursor: str | None = None,
     limit: int = LIMIT,
 ):
-    """INC-01. 관할 시군구 산불만(관리자는 관할이 없어 전체 지역), 접수 시각 · id 내림차순."""
+    """관할 시군구 산불만(관리자는 관할이 없어 전체 지역), 접수 시각 · id 내림차순."""
     after = decode_cursor(cursor, 2)
     rows = incidents.list_incidents(
         db,
@@ -168,9 +168,9 @@ def report_incident(
     db: Db,
     idempotency_key: Annotated[str | None, Header(max_length=100)] = None,
 ):
-    """INC-02. 산불 + 화선 v0(발화점), 실측 화선을 함께 보내면 v1까지 한 번에 저장.
+    """산불 + 화선 v0(발화점), 실측 화선을 함께 보내면 v1까지 한 번에 저장.
 
-    Idempotency-Key(명세 2.4): 같은 보고자가 같은 번호 · 같은 본문을 다시 보내면(통신 재전송)
+    Idempotency-Key: 같은 보고자가 같은 번호 · 같은 본문을 다시 보내면(통신 재전송)
     새로 만들지 않고 처음 만든 산불을 돌려준다. 같은 번호에 다른 본문은 409. 번호 없이 보내면
     중복을 막지 않는다.
     """
@@ -245,7 +245,7 @@ def _replayed(db: Session, user_id: int, key: str, request_hash: str) -> Inciden
 
 @router.get("/{incident_id}", response_model=Envelope[IncidentOut])
 def get_incident(incident_id: IncidentId, request: Request, user: Reader, db: Db):
-    """INC-03."""
+    """산불 상세."""
     return ok(request, incident_out(db, load_incident(db, user, incident_id)))
 
 
@@ -253,7 +253,7 @@ def get_incident(incident_id: IncidentId, request: Request, user: Reader, db: Db
 def end_incident(
     incident_id: IncidentId, body: IncidentEndIn, request: Request, user: Commander, db: Db
 ):
-    """INC-04. 진행 중 산불만, 화면이 본 현재 화선과 같을 때만 종료한다. 이 산불에 투입된
+    """진행 중 산불만, 화면이 본 현재 화선과 같을 때만 종료한다. 이 산불에 투입된
     자원은 대기로 돌리고 연결을 푼다 — 다른 산불에서 다시 부를 수 있게."""
     incident = load_incident(db, user, incident_id)
     if incident.status is IncidentStatus.ENDED:
@@ -299,7 +299,7 @@ def list_perimeters(
     cursor: str | None = None,
     limit: int = LIMIT,
 ):
-    """PER-01. 버전 내림차순, v0 · 정정된 버전도 포함."""
+    """버전 내림차순, v0 · 정정된 버전도 포함."""
     load_incident(db, user, incident_id)
     after = decode_cursor(cursor, 1)
     rows = incidents.list_perimeters(
@@ -314,7 +314,7 @@ FUTURE_SLACK_S = 300  # 관측 시각이 지금보다 이만큼 넘게 미래면
 
 
 def _reject_future(observed_at: datetime) -> None:
-    """화선 보고(PER-02) · 정정(PER-03) 공통: 5분 넘게 미래인 관측 시각은 거절."""
+    """화선 보고 · 정정 공통: 5분 넘게 미래인 관측 시각은 거절."""
     if (observed_at - datetime.now(UTC)).total_seconds() > FUTURE_SLACK_S:
         raise ApiError(
             422,
@@ -349,9 +349,9 @@ def report_perimeter(
     db: Db,
     idempotency_key: Annotated[str | None, Header()] = None,
 ):
-    """PER-02. 새 실측 화선을 다음 버전으로 저장한다. 예측은 자동으로 돌리지 않는다
-    (산불 상세 needs_reprediction = true). 대응단계는 예측할 때 판정한다(명세의
-    「화선 보고 때 단계 재판정」과 다름). Idempotency-Key는 받기만 한다."""
+    """새 실측 화선을 다음 버전으로 저장한다. 예측은 자동으로 돌리지 않는다
+    (산불 상세 needs_reprediction = true). 대응단계는 예측할 때 판정한다
+    (화선 보고 때는 다시 판정하지 않는다). Idempotency-Key는 받기만 한다."""
     incident = load_incident(db, user, incident_id)
     if incident.status is IncidentStatus.ENDED:
         raise ApiError(409, "INCIDENT_ENDED", "종료된 산불입니다.")
@@ -386,7 +386,7 @@ def correct_perimeter(
     db: Db,
     idempotency_key: Annotated[str | None, Header()] = None,
 ):
-    """PER-03. 현재 실측 화선(v1 이상)만 정정한다: 그 행에 corrected_at을 찍고 고친 도형을
+    """현재 실측 화선(v1 이상)만 정정한다: 그 행에 corrected_at을 찍고 고친 도형을
     다음 버전으로 넣는다(덮어쓰지 않음). 지난 예측 · 제안서는 그대로 둔다."""
     incident = load_incident(db, user, incident_id)
     if incident.status is IncidentStatus.ENDED:

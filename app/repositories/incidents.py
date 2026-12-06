@@ -1,4 +1,4 @@
-"""산불 · 화선 · 계정 · 직전 제안서 읽기 · 쓰기(DB 설계 2.1 · 2.2 · 2.4)."""
+"""산불 · 화선 · 계정 · 직전 제안서 읽기 · 쓰기."""
 
 from datetime import datetime
 from typing import Any
@@ -17,29 +17,13 @@ from app.db.models import (
     IntakeRecord,
     Prediction,
     Proposal,
-    User,
 )
 from app.db.models._types import SRID
-from app.db.models.enums import IncidentStatus, UserRole
-
-
-def get_or_create_user(
-    session: Session, login_id: str, name: str, role: UserRole, organization: str = "개발용"
-) -> int:
-    """개발 · 테스트용 계정. 있으면 그 id(대소문자 무시), 없으면 만든다(비밀번호 로그인 불가 값)."""
-    user_id = session.scalar(select(User.id).where(func.lower(User.login_id) == login_id.lower()))
-    if user_id is not None:
-        return user_id
-    user = User(
-        login_id=login_id, password_hash="!", name=name, organization=organization, role=role
-    )
-    session.add(user)
-    session.flush()
-    return user.id
+from app.db.models.enums import IncidentStatus
 
 
 def emd_at(session: Session, point: BaseGeometry) -> int:
-    """점이 든 읍면동 id(산불 등록 때 admin_area_id, DB 설계 2.6)."""
+    """점이 든 읍면동 id(산불 등록 때 admin_area_id)."""
     area_id = session.scalar(
         text(
             "SELECT id FROM admin_areas WHERE level = 'EMD'"
@@ -69,7 +53,7 @@ def create_incident(
     request_hash: str | None = None,
     intake_records: list[tuple[str, datetime, str | None]] = (),
 ) -> int:
-    """산불 1행 + 화선 v0(발화점) + 기관별 접수 기록을 함께 넣는다(DB 설계 2.2).
+    """산불 1행 + 화선 v0(발화점) + 기관별 접수 기록을 함께 넣는다.
 
     ``intake_records``는 (접수 기관, 접수 시각, 접수 경로) 줄들. 커밋은 부르는 쪽이 한다.
     """
@@ -120,7 +104,7 @@ def list_intake_records(session: Session, incident_id: int) -> list[IntakeRecord
 
 
 def reported_with_key(session: Session, reported_by: int, key: str) -> Incident | None:
-    """같은 보고자가 같은 요청 번호로 이미 만든 산불(INC-02 재전송)."""
+    """같은 보고자가 같은 요청 번호로 이미 만든 산불(재전송)."""
     return session.scalar(
         select(Incident).where(Incident.reported_by == reported_by, Incident.idempotency_key == key)
     )
@@ -159,7 +143,7 @@ def perimeter_shape(session: Session, perimeter_id: int) -> BaseGeometry:
 def latest_proposal(
     session: Session, incident_id: int, *, before_prediction: int | None = None
 ) -> Proposal | None:
-    """직전 제안서 = 그 산불에서 id가 가장 큰 행(DB 설계 2.4).
+    """직전 제안서 = 그 산불에서 id가 가장 큰 행.
     before_prediction을 주면 그 예측보다 앞선 예측의 제안서 중에서."""
     q = select(Proposal).where(Proposal.incident_id == incident_id)
     if before_prediction is not None:
@@ -273,7 +257,7 @@ def latest_prediction(session: Session, incident_id: int) -> tuple[int, int] | N
 
 
 def situation_revision(session: Session, incident_id: int) -> str:
-    """상황 버전(동시 수정 방지 토큰, 명세 2.4). 지금은 최신 정정 id."""
+    """상황 버전(동시 수정 방지 토큰). 지금은 최신 정정 id."""
     correction = latest_correction(session, incident_id)
     return f"rev-{correction[0] if correction else 0}"
 

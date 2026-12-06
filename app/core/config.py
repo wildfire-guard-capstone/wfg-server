@@ -35,7 +35,7 @@ class Settings(BaseSettings):
     # 다른 출처(예: http://127.0.0.1:5173)에서 부를 때만. 같은 출처면 비워 둔다.
     cors_origins: list[str] = []
 
-    # 예측 API(PRED-01)가 쓰는 예측 제공자(app.predict): elmfire · file(PREDICTOR_PATH, P1~P8)
+    # 예측 API가 쓰는 예측 제공자(app.predict): elmfire · file(PREDICTOR_PATH, P1~P8)
     predictor: str = "elmfire"
     predictor_path: str | None = None
     predictor_crs: int = 4326
@@ -54,23 +54,23 @@ class Settings(BaseSettings):
     # 없으면 같은 프로세스에서 돌린다. 시간 제한에는 앞 실행을 기다리는 시간도 들어간다
     elmfire_worker_url: str | None = None
     elmfire_worker_timeout_s: float = 900
-    # 예측 API(PRED-01)가 쓰는 제안 작성기(app.propose): agent(EXAONE +
+    # 예측 API가 쓰는 제안 작성기(app.propose): agent(EXAONE +
     # 근거 검색). agent는 아래 LLM_URL · EVIDENCE_URL이 필요하다
     proposal_writer: str = "agent"
     proposal_llm_timeout_s: float = 600  # 제안 한 항목 호출(어시스턴트 답보다 길다)
-    # 위험도(RISK-01) 지형 7 · 연료 6 변수의 지역 격자 폴더(risk.grid: grades.tif · values.tif ·
+    # 위험도 지형 7 · 연료 6 변수의 지역 격자 폴더(risk.grid: grades.tif · values.tif ·
     # meta.json). 요청마다 P5 근처 칸만 읽는다.
     # 비우거나 파일이 없으면 그 13개는 빼고 나머지 변수로 계산한다.
     risk_grid_dir: Path | None = None
 
-    # AI 어시스턴트(AI-01): rules = LLM 없이 규칙만, exaone = vLLM(EXAONE) + 근거 서버.
+    # AI 어시스턴트: rules = LLM 없이 규칙만, exaone = vLLM(EXAONE) + 근거 서버.
     assistant: str = "rules"
     llm_url: str = "http://127.0.0.1:8001"
     llm_model: str = "exaone-4.5-33b-awq"
     llm_timeout_s: float = 120
     # 어시스턴트는 비우면 검색 없이 제안서가 인용한 원문만 쓴다. 제안 작성기 agent에는 꼭 필요하다
     evidence_url: str | None = None
-    correction_ttl_s: int = 600  # 정정 확인안 유효 시간(명세 CorrectionPreview, 10분)
+    correction_ttl_s: int = 600  # 정정 확인안 유효 시간(10분)
 
     # 로그인 토큰(JWT HS256). 비워 두면 서버를 켤 때마다 임시 키를 만든다(재시작하면 다시 로그인)
     jwt_secret: str = ""

@@ -1,4 +1,4 @@
-"""산불 · 화선 DTO: Incident · IncidentSummary · Perimeter(명세 4절)와 요청 본문."""
+"""산불 · 화선 DTO: Incident · IncidentSummary · Perimeter와 요청 본문."""
 
 from typing import Any, Literal
 
@@ -59,7 +59,7 @@ class IncidentOut(BaseModel):
     needs_reprediction: bool
     proposal_stale: bool
     situation_revision: str
-    # 진행 중인 예측 작업(PRED-05로 진행 조회). 화면을 다시 열어도 진행 표시를 이어 간다
+    # 진행 중인 예측 작업(작업 조회로 진행을 본다). 화면을 다시 열어도 진행 표시를 이어 간다
     running_operation_id: str | None
     # 기관별 접수 기록. 접수 시각 순
     intake_records: list[IntakeRecordOut]
@@ -119,7 +119,7 @@ class IncidentEndIn(In):
 
 
 class PerimeterReportIn(In):
-    """PER-02 실측 화선 보고."""
+    """실측 화선 보고."""
 
     geometry: Geometry  # Polygon · MultiPolygon(EPSG:4326)
     observed_at: AwareDatetime
@@ -127,7 +127,7 @@ class PerimeterReportIn(In):
 
 
 class PerimeterCorrectionIn(In):
-    """PER-03 현재 실측 화선 정정."""
+    """현재 실측 화선 정정."""
 
     geometry: Geometry
     observed_at: AwareDatetime

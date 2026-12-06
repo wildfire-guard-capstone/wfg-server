@@ -1,4 +1,4 @@
-"""지도 DTO: Layer(명세 4절)."""
+"""지도 DTO: Layer."""
 
 from pydantic import BaseModel
 

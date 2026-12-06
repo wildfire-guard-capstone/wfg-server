@@ -24,7 +24,7 @@ def _event(ctx: Context, t: datetime) -> dict[str, Any]:
 def time_bundle(ctx: Context) -> dict[str, Any]:
     """`time`: 0시 · 생성 시각 · 요일 · P0 ~ P8 끝 시각(P0 = 「지금」) · 해.
 
-    해 = 0시 뒤 처음 오는 일몰 · 일출(C-05)과 그 시각이 드는 P, 0시가 밤인가(J2).
+    해 = 0시 뒤 처음 오는 일몰 · 일출과 그 시각이 드는 P, 0시가 밤인가.
     """
     return {
         "base_at": ctx.base_at.strftime("%Y-%m-%d %H:%M"),

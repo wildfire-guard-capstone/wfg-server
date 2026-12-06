@@ -118,7 +118,7 @@ def run_prediction(
     elmfire_weather: ElmfireWeatherInput | None = None,
     mode: str | None = None,
 ) -> int:
-    """예측 id를 돌려준다. 커밋은 부르는 쪽이 한다. mode(PRED-01)는 이벤트 로그에 남긴다.
+    """예측 id를 돌려준다. 커밋은 부르는 쪽이 한다. mode는 이벤트 로그에 남긴다.
 
     1. 현재 화선(없으면 v0 발화점) = P0, 그 관측 시각 = 0시
     2. 예측 제공자에 넘긴다 — 어떤 예측이든 같은 약속(app.predict.base). 받은 기상(weather)이
@@ -150,7 +150,7 @@ def run_prediction(
     )
 
 
-# 예측 모드(PRED-01 mode, app.schemas.prediction.PredictionMode) → ELMFIRE 기상 출처.
+# 예측 모드(mode, app.schemas.prediction.PredictionMode) → ELMFIRE 기상 출처.
 # 모드가 없으면 서버 기본 설정(PREDICTOR · WEATHER · PREDICTOR_WEATHER_FIELD)을 따른다.
 MODE_SOURCES = {"LIVE": "stations", "DEMO_ELMFIRE": "deck"}
 
@@ -217,7 +217,7 @@ def reader_of(db: Session, incident_id: int) -> str:
 
 
 def _check_still_current(db: Session, incident_id: int, perimeter_id: int) -> None:
-    """예측 저장 직전 재검사: 그사이 종료되거나 화선이 바뀌었으면 옛 예측을 저장하지 않는다."""
+    """예측 저장 직전 재검사: 그사이 종료되거나 화선이 바뀌었으면 이 예측을 저장하지 않는다."""
     incident = db.get(Incident, incident_id)
     db.refresh(incident)
     if incident.status is IncidentStatus.ENDED:
@@ -279,7 +279,7 @@ def run_prediction_operation(
     elmfire_weather: ElmfireWeatherInput | None = None,
     mode: str | None = None,
 ) -> None:
-    """PRED-01 작업 = 두 묶음."""
+    """예측 작업 = 두 묶음."""
     operations.update(op, status="RUNNING", stage="SPREAD")
     with session_factory() as db:
         try:

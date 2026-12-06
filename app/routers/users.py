@@ -1,5 +1,5 @@
-"""USR-01 계정 목록 · USR-02 발급 · USR-03 변경 · USR-04 회수 · USR-05 비밀번호 재발급 ·
-USR-06 잠금 해제(전산 관리자)."""
+"""계정 목록 · 발급 · 변경 · 회수 · 비밀번호 재발급 ·
+잠금 해제(전산 관리자)."""
 
 from typing import Annotated
 
@@ -39,7 +39,7 @@ def list_users(
     cursor: str | None = None,
     limit: int = LIMIT,
 ):
-    """USR-01. id 순."""
+    """id 순."""
     after = decode_cursor(cursor, 1)
     rows = users.list_users(
         db,
@@ -58,7 +58,7 @@ def list_users(
 
 @router.post("", status_code=201, response_model=Envelope[UserCreated])
 def issue_user(body: UserCreateIn, request: Request, admin: Admin, db: Db):
-    """USR-02. 임시 비밀번호는 이 응답에서만 보여 주고 로그 · DB에 원문을 남기지 않는다."""
+    """임시 비밀번호는 이 응답에서만 보여 주고 로그 · DB에 원문을 남기지 않는다."""
     password = temporary_password()
     user = create_user(
         db,
@@ -84,7 +84,7 @@ def _not_self(admin_id: int, user_id: int, what: str) -> None:
 
 @router.patch("/{user_id}", response_model=Envelope[AdminUserOut])
 def update_user(user_id: UserId, body: UserUpdateIn, request: Request, admin: Admin, db: Db):
-    """USR-03. 보낸 값만 바꾼다. 바뀐 권한은 그 계정의 다음 요청부터 적용된다(매 요청 DB 확인)."""
+    """보낸 값만 바꾼다. 바뀐 권한은 그 계정의 다음 요청부터 적용된다(매 요청 DB 확인)."""
     user = accounts.active_user(db, user_id)
     changes = body.model_dump(exclude_unset=True)
     if "role" in changes:
@@ -102,7 +102,7 @@ def update_user(user_id: UserId, body: UserUpdateIn, request: Request, admin: Ad
 
 @router.delete("/{user_id}", status_code=204)
 def revoke_user(user_id: UserId, admin: Admin, db: Db):
-    """USR-04. 행은 남기고 deleted_at만 기록한다. 이미 회수한 계정이면 그대로 204."""
+    """행은 남기고 deleted_at만 기록한다. 이미 회수한 계정이면 그대로 204."""
     user = accounts.get_user(db, user_id)
     _not_self(admin.id, user.id, "회수할")
     if accounts.revoke_user(db, user):
@@ -114,7 +114,7 @@ def revoke_user(user_id: UserId, admin: Admin, db: Db):
 
 @router.post("/{user_id}/password-reset", response_model=Envelope[PasswordReset])
 def reset_password(user_id: UserId, request: Request, admin: Admin, db: Db):
-    """USR-05. 새 임시 비밀번호는 이 응답에서만 보여 준다(로그 · DB에 원문 없음).
+    """새 임시 비밀번호는 이 응답에서만 보여 준다(로그 · DB에 원문 없음).
     이미 발급된 토큰은 만료 때까지 쓸 수 있다."""
     user = accounts.active_user(db, user_id)
     password = temporary_password()
@@ -126,7 +126,7 @@ def reset_password(user_id: UserId, request: Request, admin: Admin, db: Db):
 
 @router.post("/{user_id}/unlock", response_model=Envelope[AdminUserOut])
 def unlock_user(user_id: UserId, request: Request, admin: Admin, db: Db):
-    """USR-06. 로그인 실패 횟수를 0으로. 회수한 계정은 다시 살리지 않는다(409)."""
+    """로그인 실패 횟수를 0으로. 회수한 계정은 다시 살리지 않는다(409)."""
     user = accounts.active_user(db, user_id)
     was = user.failed_login_count
     accounts.unlock_user(db, user)

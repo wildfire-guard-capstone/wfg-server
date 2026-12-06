@@ -1,4 +1,4 @@
-"""WTH-01 지금 날씨(05 기상 설계 4). 산불 상세와 따로 둔다 — 기상청이 느리거나 죽어도
+"""지금 날씨. 산불 상세와 따로 둔다 — 기상청이 느리거나 죽어도
 산불 상세는 영향받지 않게."""
 
 import logging
@@ -22,7 +22,7 @@ Analyst = require_roles("COMMANDER", "VIEWER")
 
 @router.get("/weather/now", response_model=Envelope[WeatherNowOut])
 def get_weather_now(incident_id: IncidentId, request: Request, user: Analyst, db: Db):
-    """WTH-01. 같은 격자 · 같은 정시는 기상청을 한 번만 부른다(처음 물을 때 저장).
+    """같은 격자 · 같은 정시는 기상청을 한 번만 부른다(처음 물을 때 저장).
     프론트는 화면을 열 때 1번, `next_refresh_at`이 지나면 다시 부르면 된다."""
     incident = load_incident(db, user, incident_id)
     try:

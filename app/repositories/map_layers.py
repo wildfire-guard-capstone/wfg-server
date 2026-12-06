@@ -1,5 +1,5 @@
-"""지도 레이어(명세 7.1): 레이어 id → 테이블 · 속성, 범위(bbox) 안 도형을 GeoJSON으로 읽는다.
-지도 대상 하나(MAP-03) · 행정구역 검색(MAP-04)도 같은 속성 칸을 쓴다."""
+"""지도 레이어: 레이어 id → 테이블 · 속성, 범위(bbox) 안 도형을 GeoJSON으로 읽는다.
+지도 대상 하나 · 행정구역 검색도 같은 속성 칸을 쓴다."""
 
 import json
 from dataclasses import dataclass
@@ -95,7 +95,7 @@ _ID_FIELDS = {"id", "parent_id", "admin_area_id", "village_id", "sigungu_id"}
 
 
 def available(session: Session, layer: Layer) -> bool:
-    """실제로 적재돼 있나(명세 MAP-01)."""
+    """실제로 적재돼 있나."""
     table, _ = _COLUMNS[layer.entity_type]
     where = "WHERE kind = :k" if layer.kind else ""
     return bool(
@@ -150,8 +150,8 @@ def features(
 
 
 def entity(session: Session, entity_type: str, entity_id: int) -> dict[str, Any] | None:
-    """지도 대상 하나(명세 4절 DTO 모양). 없으면 None.
-    행정구역 DTO에는 도형이 없다 — 경계는 레이어 도형(MAP-02)으로 받는다."""
+    """지도 대상 하나(DTO 모양). 없으면 None.
+    행정구역 DTO에는 도형이 없다 — 경계는 레이어 도형으로 받는다."""
     table, columns = _COLUMNS[entity_type]
     geom = (
         ""

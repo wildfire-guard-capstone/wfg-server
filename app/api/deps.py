@@ -1,4 +1,4 @@
-"""라우터 공통 의존성: DB 세션, 로그인 사용자, 역할 검사(명세 2.1 · 3.1)."""
+"""라우터 공통 의존성: DB 세션, 로그인 사용자, 역할 검사."""
 
 from collections.abc import Callable
 from contextlib import AbstractContextManager
@@ -58,7 +58,7 @@ AnyUser = require_roles("COMMANDER", "VIEWER", "REPORTER", "ADMIN")
 
 
 def no_store(response: Response) -> None:
-    """계정 · 로그 응답은 브라우저 · 중간 서버에 저장하지 않게(명세 2.1)."""
+    """계정 · 로그 응답은 브라우저 · 중간 서버에 저장하지 않게."""
     response.headers["Cache-Control"] = "no-store"
 
 

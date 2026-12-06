@@ -361,7 +361,7 @@ def smooth_range(res: RunResult, t_s: float, simplify_m: float = 3.0) -> BaseGeo
     return shape_.buffer(hi, quad_segs=2)
 
 
-# calibration (회차마다 직전 구간)
+# calibration (매번 직전 구간)
 
 
 @dataclass

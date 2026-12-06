@@ -1,4 +1,4 @@
-"""예측 저장 · 읽기 — predictions 1행 + prediction_slices 8행(DB 설계 2.3)."""
+"""예측 저장 · 읽기 — predictions 1행 + prediction_slices 8행."""
 
 from dataclasses import dataclass
 from datetime import datetime
@@ -113,7 +113,7 @@ def get_prediction(session: Session, prediction_id: int) -> StoredPrediction:
 
 
 def latest_prediction_id(session: Session, incident_id: int) -> int | None:
-    """현재 예측 = 그 산불에서 id가 가장 큰 행(DB 설계 2.3)."""
+    """현재 예측 = 그 산불에서 id가 가장 큰 행."""
     return session.scalar(
         select(Prediction.id)
         .where(Prediction.incident_id == incident_id)

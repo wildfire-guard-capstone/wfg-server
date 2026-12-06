@@ -1,5 +1,5 @@
-"""「변경」 판단 — PROP-01 changed_count · PROP-02 change_type · PROP-04 · 저장 이벤트가 같이 쓴다
-(06 제안서 조회 API 「변경」 판단).
+"""「변경」 판단 — 버전 목록 changed_count · 제안서 change_type · 버전 비교 ·
+저장 이벤트가 같이 쓴다.
 """
 
 import json
@@ -188,7 +188,7 @@ def _side(p: dict[str, Any] | None) -> dict[str, Any] | None:
 
 
 def item_diff(a: Item | None, b: Item | None, change: str) -> dict[str, Any]:
-    """바뀐 항목 하나(PROP-04 items[]): 판정 한 줄 · 바뀐 제안 · 목록/표 줄 · 실패 안내."""
+    """바뀐 항목 하나(items[]): 판정 한 줄 · 바뀐 제안 · 목록/표 줄 · 실패 안내."""
     fa = a.detail.get("finding") if a else None
     fb = b.detail.get("finding") if b else None
     ra = Counter(rows_of(a.sections)) if a else Counter()

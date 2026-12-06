@@ -1,4 +1,4 @@
-"""WTH-01 지금 날씨: 테이블 먼저, 없으면 기상청 초단기실황 1번 → 저장(05 기상 설계 3 · 4).
+"""지금 날씨: 테이블 먼저, 없으면 기상청 초단기실황 1번 → 저장.
 
 같은 격자 · 같은 정시는 한 번만 부른다 — 화면이 몇 번을 물어도 기상청은 1시간에 1번.
 실시간 원천(설정 WEATHER=kma)이 아니면 기상청을 부르지 않고 최신 예측의 0시 값을 준다
@@ -23,7 +23,7 @@ from rules.core.direction import compass16
 
 log = logging.getLogger(__name__)
 REFRESH_DELAY = timedelta(hours=1, minutes=40)  # 다음 정시 자료가 나오는 때 = 정시 + 1시간 40분
-# 예측 기상(predictions.weather)에 저장만 하고 PRED-04 응답에서는 빼는 시간별 칸.
+# 예측 기상(predictions.weather)에 저장만 하고 기상 조회 응답에서는 빼는 시간별 칸.
 # wind_max_1min = 시간 안 가장 센 1분 풍속(ELMFIRE 입력 기록) — 화면 · 판정에는 평균 wind_speed만
 # fuel_moisture_1h = 1시간 연료 수분 %(ELMFIRE 입력 m1의 발화점 칸) — 위험도 수분함량에 쓴다
 STORED_ONLY = ("wind_max_1min", "fuel_moisture_1h")
@@ -32,7 +32,7 @@ SURFACE = "surface"
 
 
 def prediction_weather_out(w: dict[str, Any]) -> dict[str, Any]:
-    """PRED-04 응답: 저장된 예측 기상에서 저장 전용 칸(STORED_ONLY · SURFACE)을 뺀 명세 Weather."""
+    """기상 조회 응답: 저장된 예측 기상에서 저장 전용 칸(STORED_ONLY · SURFACE)을 뺀 Weather."""
     hours = [{k: v for k, v in h.items() if k not in STORED_ONLY} for h in w.get("hours") or []]
     return {**{k: v for k, v in w.items() if k != SURFACE}, "hours": hours}
 

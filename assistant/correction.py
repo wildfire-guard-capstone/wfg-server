@@ -1,5 +1,5 @@
 # ruff: noqa: E501
-"""상황 정정(F-30, DB 설계 2.5): 자유 문장 → 정정 가능 항목의 변경안(확인 카드). 저장은 하지 않는다."""
+"""상황 정정: 자유 문장 → 정정 가능 항목의 변경안(확인 카드). 저장은 하지 않는다."""
 
 import re
 from dataclasses import dataclass, field
@@ -470,7 +470,7 @@ def over_capacity(item: str, before: int, after: int, capacity: dict[str, int]) 
     """투입 칸(helicopter.forest 등)이 자원 현황 상한을 넘게 늘면 그 이유, 아니면 None.
 
     상한 = 자원 테이블의 대기 + 이 산불 투입 대수(app repo.capacity). 줄이는 정정과 상한을 모르는 칸
-    (군 · 경찰 · 미상 · 기타 · 인력)은 통과한다. 확인안(AI-01)과 저장(COR-01)이 같이 쓴다.
+    (군 · 경찰 · 미상 · 기타 · 인력)은 통과한다. 확인안과 저장이 같이 쓴다.
     """
     cap = capacity.get(item)
     if cap is None or after <= before or after <= cap:

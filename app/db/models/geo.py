@@ -1,4 +1,4 @@
-"""지도·자원 묶음 — 바뀌지 않는 바탕 데이터 (DB 설계 2.6)."""
+"""지도·자원 묶음 — 바뀌지 않는 바탕 데이터."""
 
 from datetime import date
 from typing import Any

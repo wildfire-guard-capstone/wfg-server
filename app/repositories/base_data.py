@@ -1,4 +1,4 @@
-"""바탕 데이터 읽기(DB 설계 2.6) → 규칙 엔진 자료형(rules.core).
+"""바탕 데이터 읽기 → 규칙 엔진 자료형(rules.core).
 
 범위(area, EPSG:5179)에 걸친 것만 읽는다. 다만
 - 시설은 범위에 걸친 시군구와 그 인접 시군구 전부(응급의료기관 · 관서는 이웃 시군 것도 씀)
@@ -105,7 +105,7 @@ def facilities(session: Session, area: BaseGeometry) -> dict[str, list[Place]]:
     """범위에 걸친 시군구 + 인접 시군구의 시설을 엔진 칸별로.
 
     칸: vulnerable · shelters · heritage · police · fire_stations · hospitals.
-    hospitals = 응급실 있는 곳(attrs.emergency) — 병원 · 요양병원 등 종류와 상관없이(DB 설계 2.6).
+    hospitals = 응급실 있는 곳(attrs.emergency) — 병원 · 요양병원 등 종류와 상관없이.
     """
     rows = session.execute(
         text(

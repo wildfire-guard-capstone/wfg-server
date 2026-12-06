@@ -4,7 +4,7 @@
 1. 입력 구분(INTENT) — 규칙으로 가르지 못한 입력만
 2. 도구 고르기(PLAN) — 질문 → route + 도구 호출 목록
 3. 답변 쓰기(ANSWER) — 도구 결과(상황 값 D번호 · 근거 문서 번호)만으로 문장마다 출처를 달아 답함
-4. 정정 해석(CORRECTION) — 자유 문장 → 정정 가능 항목 목록(DB 설계 2.5)
+4. 정정 해석(CORRECTION) — 자유 문장 → 정정 가능 항목 목록
 
 모두 vLLM json_schema로 형식을 묶는다(agent.clients.LLM.chat, 추론 모드 끔).
 """

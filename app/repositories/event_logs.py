@@ -1,4 +1,4 @@
-"""이벤트 로그(DB 설계 2.1): 추가만 한다. details에 개인정보 · 비밀번호 · 토큰을 넣지 않는다."""
+"""이벤트 로그: 추가만 한다. details에 개인정보 · 비밀번호 · 토큰을 넣지 않는다."""
 
 from datetime import datetime
 from typing import Any

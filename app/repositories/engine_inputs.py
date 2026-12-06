@@ -1,5 +1,5 @@
 """규칙 엔진 입력 모으기: 산불 · 화선 · 예측 · 바탕 데이터(DB)
-→ rules.context.Inputs + 산불 정보(L-02).
+→ rules.context.Inputs + 산불 정보.
 
 규칙 엔진은 DB를 모른다. DB 값을 엔진 자료형으로 바꾸는 일은 여기서만 한다.
 시각: DB는 시간대가 있는 값(timestamptz), 엔진은 한국 시간 그대로(시간대 없음)를 쓴다.
@@ -110,7 +110,7 @@ def prev_alerts_of(context: Mapping[str, Any]) -> tuple[tuple[str, str, str], ..
 
 
 def incident_info(session: Session, incident: Incident) -> dict[str, Any]:
-    """L-02 산불 기본 정보 — 모든 LLM 호출의 `common.incident`."""
+    """산불 기본 정보 — 모든 LLM 호출의 `common.incident`."""
     sigungu, emd = incidents.incident_names(session, incident)
     started = kst(incident.started_at) if incident.started_at else None
     reported = kst(incident.reported_at)

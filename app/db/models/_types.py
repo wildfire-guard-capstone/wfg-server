@@ -1,4 +1,4 @@
-"""Column helpers shared by the models (DB 설계 「설계 원칙」)."""
+"""Column helpers shared by the models."""
 
 import enum
 

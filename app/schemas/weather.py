@@ -1,4 +1,4 @@
-"""기상 DTO: WTH-01 지금 날씨(05 기상 설계 4)."""
+"""기상 DTO: 지금 날씨."""
 
 from pydantic import BaseModel
 

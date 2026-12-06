@@ -58,7 +58,7 @@ def purpose_key(purpose: str) -> str:
 
 
 def create_access_token(user_id: int, role: str, now: datetime | None = None) -> tuple[str, int]:
-    """(토큰, 유효 초). 역할은 참고로만 넣고, 요청마다 DB의 역할을 다시 읽는다(명세 2.1)."""
+    """(토큰, 유효 초). 역할은 참고로만 넣고, 요청마다 DB의 역할을 다시 읽는다."""
     expires = get_settings().jwt_expires_s
     now = now or datetime.now(UTC)
     claims = {

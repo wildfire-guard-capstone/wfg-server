@@ -1,4 +1,4 @@
-"""C-05 일출 · 일몰과 J2 밤 판정.
+"""일출 · 일몰과 밤 판정.
 
 일출 · 일몰은 API 없이 NOAA 태양 위치 근사식으로 계산한다(분 단위, 대기 굴절 0.833°).
 시각은 한국 시간(UTC + 9) 그대로 다룬다. 밤 = 그날 일출 전 또는 일몰 뒤(야간산불 정의).
@@ -54,7 +54,7 @@ def sun_times(day: date, lat: float, lon: float) -> SunTimes:
 
 
 def is_night(t: datetime, lat: float, lon: float) -> bool:
-    """그 시각이 밤인가: 그날 일출 전이거나 일몰 뒤(J2, 매뉴얼 야간산불 정의)."""
+    """그 시각이 밤인가: 그날 일출 전이거나 일몰 뒤(매뉴얼 야간산불 정의)."""
     s = sun_times(t.date(), lat, lon)
     return not s.sunrise <= t < s.sunset
 

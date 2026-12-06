@@ -1,5 +1,5 @@
-"""RES-01 진화자원 목록 · RES-02 상태 집계 · BASE-01 기지 목록,
-전산 관리자: RES-03 ~ 05 자원 등록 · 수정 · 삭제 · BASE-02 ~ 04 기지 등록 · 수정 · 삭제."""
+"""진화자원 목록 · 상태 집계 · 기지 목록,
+전산 관리자: 자원 등록 · 수정 · 삭제, 기지 등록 · 수정 · 삭제."""
 
 from typing import Annotated
 
@@ -98,7 +98,7 @@ def list_resources(
     cursor: str | None = None,
     limit: int = LIMIT,
 ):
-    """RES-01. id 순, 전체 목록."""
+    """id 순, 전체 목록."""
     incident_context(db, user, incident_id)
     after = decode_cursor(cursor, 1)
     rows = resources.list_resources(
@@ -123,7 +123,7 @@ def resource_summary(
     kind: KindName | None = None,
     base_id: int | None = Query(None, gt=0),
 ):
-    """RES-02. 기지 · 종류별 상태 전부. 산불을 고르면 그 산불의 투입 수도."""
+    """기지 · 종류별 상태 전부. 산불을 고르면 그 산불의 투입 수도."""
     incident = incident_context(db, user, incident_id)
     counts = resources.counts_by_base(
         db, kind=ResourceKind[kind] if kind else None, base_id=base_id
@@ -147,7 +147,7 @@ def list_bases(
     cursor: str | None = None,
     limit: int = LIMIT,
 ):
-    """BASE-01. 산불을 고르면 발화점까지 직선거리 · 관할(LOCAL)/응원(SUPPORT). 위치 미상은 null."""
+    """산불을 고르면 발화점까지 직선거리 · 관할(LOCAL)/응원(SUPPORT). 위치 미상은 null."""
     incident = incident_context(db, user, incident_id)
     origin = to_shape(incident.ignition_point) if incident else None
     home: set[int] = set()
@@ -167,13 +167,13 @@ def list_bases(
 
 
 def _log(db: Session, admin: User, action: str, op: str, **details) -> None:
-    """등록 · 수정 · 삭제 모두 같은 이벤트 이름에 op로 구분한다(명세 RES-03)."""
+    """등록 · 수정 · 삭제 모두 같은 이벤트 이름에 op로 구분한다."""
     event_logs.add(db, action, user_id=admin.id, details={"op": op, **details})
 
 
 @router.post("/admin/resources", status_code=201, response_model=Envelope[ResourceOut])
 def create_resource(body: ResourceCreateIn, request: Request, admin: Admin, db: Db):
-    """RES-03. 헬기 · 차량 1대 등록."""
+    """헬기 · 차량 1대 등록."""
     values = body.model_dump()
     values["kind"] = ResourceKind[body.kind]
     values["status"] = ResourceStatus[body.status]
@@ -187,7 +187,7 @@ def create_resource(body: ResourceCreateIn, request: Request, admin: Admin, db: 
 def update_resource(
     resource_id: ResourceId, body: ResourceUpdateIn, request: Request, admin: Admin, db: Db
 ):
-    """RES-04. 보낸 값만 바꾼다. attrs는 통째로 바뀌고,
+    """보낸 값만 바꾼다. attrs는 통째로 바뀌고,
     투입이 아닌 상태가 되면 산불 연결이 풀린다."""
     resource = resource_admin.get_resource(db, resource_id)
     changes = body.model_dump(exclude_unset=True)
@@ -212,7 +212,7 @@ def update_resource(
 
 @router.delete("/admin/resources/{resource_id}", status_code=204)
 def delete_resource(resource_id: ResourceId, admin: Admin, db: Db):
-    """RES-05. 행을 실제로 지운다. 없는 id는 404(다시 지워도 404)."""
+    """행을 실제로 지운다. 없는 id는 404(다시 지워도 404)."""
     resource = resource_admin.get_resource(db, resource_id)
     details = {"resource_id": resource.id, "name": resource.name}
     resource_admin.delete_resource(db, resource)
@@ -227,7 +227,7 @@ def _point(geometry: dict | None) -> BaseGeometry | None:
 
 @router.post("/admin/resource-bases", status_code=201, response_model=Envelope[ResourceBaseOut])
 def create_base(body: BaseCreateIn, request: Request, admin: Admin, db: Db):
-    """BASE-02. 관할은 시도 · 시군구만, 위치는 모르면 null."""
+    """관할은 시도 · 시군구만, 위치는 모르면 null."""
     base = resource_admin.create_base(
         db,
         name=body.name,
@@ -242,7 +242,7 @@ def create_base(body: BaseCreateIn, request: Request, admin: Admin, db: Db):
 
 @router.patch("/admin/resource-bases/{base_id}", response_model=Envelope[ResourceBaseOut])
 def update_base(base_id: BaseId, body: BaseUpdateIn, request: Request, admin: Admin, db: Db):
-    """BASE-03. 보낸 값만 바꾼다. 관할 목록은 통째로 바뀌고, geometry: null이면 위치 미상이 된다.
+    """보낸 값만 바꾼다. 관할 목록은 통째로 바뀌고, geometry: null이면 위치 미상이 된다.
     지난 제안서에 저장된 값은 그대로다(제안서가 그때 값을 따로 갖고 있음)."""
     base = resource_admin.get_base(db, base_id)
     changes = body.model_dump(exclude_unset=True)
@@ -257,7 +257,7 @@ def update_base(base_id: BaseId, body: BaseUpdateIn, request: Request, admin: Ad
 
 @router.delete("/admin/resource-bases/{base_id}", status_code=204)
 def delete_base(base_id: BaseId, admin: Admin, db: Db):
-    """BASE-04. 자원이 남아 있으면 409 BASE_IN_USE,
+    """자원이 남아 있으면 409 BASE_IN_USE,
     지난 제안서가 가리키면 409 HISTORICAL_REFERENCE."""
     base = resource_admin.get_base(db, base_id)
     details = {"base_id": base.id, "name": base.name}

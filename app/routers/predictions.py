@@ -1,5 +1,5 @@
-"""PRED-01 예측 요청 · PRED-05 작업 조회 · PRED-02 예측 상세 · PRED-03 도형 · PRED-04 기상,
-RISK-01 위험도."""
+"""예측 요청 · 작업 조회 · 예측 상세 · 도형 · 기상,
+위험도."""
 
 import json
 from datetime import timedelta
@@ -60,7 +60,7 @@ def request_prediction(
     session_factory: SessionFactory,
     idempotency_key: Annotated[str | None, Header()] = None,
 ):
-    """PRED-01. 최신 화선으로만 예측한다. 202 = 시작했다는 뜻, 결과는 PRED-05로 본다.
+    """최신 화선으로만 예측한다. 202 = 시작했다는 뜻, 결과는 작업 조회로 본다.
 
     기상은 여기서 먼저 받는다. 못 받으면 작업을 시작하지 않고 503 WEATHER_UNAVAILABLE.
     받은 기상은 작업에 넘겨 예측 · 제안에 같이 쓴다.
@@ -112,7 +112,7 @@ def request_prediction(
 def get_operation(
     incident_id: IncidentId, operation_id: str, request: Request, user: Commander, db: Db
 ):
-    """PRED-05. 요청한 사람 · 그 산불의 작업만. 실패도 200 안에서 status=FAILED로 알린다."""
+    """요청한 사람 · 그 산불의 작업만. 실패도 200 안에서 status=FAILED로 알린다."""
     load_incident(db, user, incident_id)
     op = operations.get(operation_id)
     if op is None or op.incident_id != incident_id or op.user_id != user.id:
@@ -124,7 +124,7 @@ def get_operation(
 def get_prediction(
     incident_id: IncidentId, prediction_id: PredictionId, request: Request, user: Analyst, db: Db
 ):
-    """PRED-02. 성공한 예측만 있다(진행 · 실패는 작업 조회)."""
+    """성공한 예측만 있다(진행 · 실패는 작업 조회)."""
     p = load_prediction(db, user, incident_id, prediction_id)
     version = db.get(FirePerimeter, p.perimeter_id).version_no
     slices = [
@@ -153,7 +153,7 @@ def get_slices(
     db: Db,
     hour: int | None = Query(None, ge=1, le=8),
 ):
-    """PRED-03. P1~P8(또는 hour 하나) FeatureCollection. P(n)은 P(n-1)을 품는다."""
+    """P1~P8(또는 hour 하나) FeatureCollection. P(n)은 P(n-1)을 품는다."""
     p = load_prediction(db, user, incident_id, prediction_id)
     features = [
         {
@@ -178,9 +178,9 @@ def get_slices(
 def get_weather(
     incident_id: IncidentId, prediction_id: PredictionId, request: Request, user: Analyst, db: Db
 ):
-    """PRED-04. 그 예측에 넣은 기상 그대로(새로 받지 않음). 저장 전용 칸(STORED_ONLY)만 뺀다.
+    """그 예측에 넣은 기상 그대로(새로 받지 않음). 저장 전용 칸(STORED_ONLY)만 뺀다.
 
-    파일 예측은 기온 · 습도 · 위치가 없어 명세 Weather와 다를 수 있다.
+    파일 예측은 기온 · 습도 · 위치가 없어 Weather 모양과 다를 수 있다.
     """
     p = load_prediction(db, user, incident_id, prediction_id)
     return ok(request, prediction_weather_out(p.weather))
@@ -190,6 +190,6 @@ def get_weather(
 def get_risk(
     incident_id: IncidentId, prediction_id: PredictionId, request: Request, user: Analyst, db: Db
 ):
-    """RISK-01. 계산은 services.risk(risk/ 패키지) — 못 구한 변수는 빼고 PARTIAL."""
+    """계산은 services.risk(risk/ 패키지) — 못 구한 변수는 빼고 PARTIAL."""
     p = load_prediction(db, user, incident_id, prediction_id)
     return ok(request, compute_risk(db, p))

@@ -1,7 +1,7 @@
-"""제안 묶음 — 제안서 버전, 항목 (DB 설계 2.4).
+"""제안 묶음 — 제안서 버전, 항목.
 
-근거 청크 테이블은 두지 않는다(DB 설계 1.3의 8번): 항목이 인용한 원문은
-``proposal_items.evidence``에 그 회차 그대로 저장한다.
+근거 청크 테이블은 두지 않는다: 항목이 인용한 원문은
+``proposal_items.evidence``에 그 제안서 그대로 저장한다.
 """
 
 from datetime import datetime
@@ -66,7 +66,7 @@ class ProposalItem(Base):
     axis: Mapped[ItemAxis] = mapped_column(pg_enum(ItemAxis, "item_axis"))
     # String, not ENUM: the item list lives in code constants.
     item_code: Mapped[str] = mapped_column(String(10))
-    # ok(생성) · partial(일부 생성) · failed(통과한 제안 없음) · reused(직전 회차 그대로)
+    # ok(생성) · partial(일부 생성) · failed(통과한 제안 없음) · reused(직전 제안서 그대로)
     state: Mapped[str] = mapped_column(String(10), server_default="ok")
     # Paragraph categories; empty when the item failed.
     categories: Mapped[list[ItemCategory]] = mapped_column(

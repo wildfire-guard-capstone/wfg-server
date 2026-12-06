@@ -1,4 +1,4 @@
-"""제안서 저장 — proposals 1행 + proposal_items 항목마다 1행(DB 설계 2.4).
+"""제안서 저장 — proposals 1행 + proposal_items 항목마다 1행.
 
 엔진 결과(context · detail · 단계)와 작성기 결과(sections · evidence · state · input_key)는
 그대로 넣고, 구분 · 본문 · 진화/대피 · 버전만 여기서 정한다.
@@ -126,7 +126,7 @@ def save_proposal(
 ) -> int:
     """제안서 하나를 넣고 id를 돌려준다. 커밋은 부르는 쪽이 한다(예측은 먼저 따로 저장됨).
 
-    상황 정정 버전(F-30)은 trigger = CORRECTION · correction_id로 같은 예측에 순번만 올린다.
+    상황 정정 버전은 trigger = CORRECTION · correction_id로 같은 예측에 순번만 올린다.
 
     1. 버전 = 예측의 시작 화선 번호(발화점이면 0) . 같은 화선 안 순번
     2. proposals 1행(현재 · P5 단계, 엔진 묶음) + 항목마다 proposal_items 1행
@@ -176,7 +176,7 @@ def save_proposal(
         "proposal_id": proposal.id,
         "version": f"v{perimeter_version}.{proposal.seq}",
         "trigger": proposal.trigger.name,
-        # PROP-01 changed_count와 같은 규칙(LLM 표현만 바뀐 항목은 안 셈). 첫 제안서는 None
+        # changed_count와 같은 규칙(LLM 표현만 바뀐 항목은 안 셈). 첫 제안서는 None
         "changed_items": None if prev_items is None else changed_count(prev_items, items),
     }
     event_logs.add(

@@ -19,10 +19,10 @@ MAX_P = 8
 def timing(ctx: Context, p: int) -> dict[str, Any]:
     """처음 닿는 P 하나로 시각 칸을 만든다(마을 · 시설 · 도로가 같은 모양을 쓴다).
 
-    1. 구간(J1): 0 이미 닿음 · 1 ~ 5 위험구역 · 6 ~ 8 잠재 위험구역
+    1. 구간: 0 이미 닿음 · 1 ~ 5 위험구역 · 6 ~ 8 잠재 위험구역
     2. 닿을 수 있는 구간: `from` = 0시 + (n − 1)시간 · `until` = 0시 + n시간(P0 = 「지금」)
     3. `passed` = 구간 끝이 생성 시각보다 이름(정정 버전의 「예상 시각 경과」)
-    4. `night` = 구간의 시작이나 끝이 밤(J2). 이미 닿았으면 0시로 본다
+    4. `night` = 구간의 시작이나 끝이 밤. 이미 닿았으면 0시로 본다
     """
     t = p_time(ctx.base_at, p)
     night = is_night(t, *ctx.site) or (p > 0 and is_night(p_time(ctx.base_at, p - 1), *ctx.site))

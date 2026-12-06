@@ -1,4 +1,4 @@
-"""오류 응답 `{error: {code, message, fields}, meta}`(명세 2.3)."""
+"""오류 응답 `{error: {code, message, fields}, meta}`."""
 
 import logging
 from typing import Any
@@ -23,7 +23,7 @@ HTTP_CODES = {
 
 
 class ApiError(Exception):
-    """업무 오류. 라우터 · 서비스가 던지면 명세 형식으로 바뀐다."""
+    """업무 오류. 라우터 · 서비스가 던지면 정해진 오류 형식으로 바뀐다."""
 
     def __init__(
         self, status: int, code: str, message: str, fields: list[dict[str, str]] | None = None

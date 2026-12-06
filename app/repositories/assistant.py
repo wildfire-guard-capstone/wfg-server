@@ -1,5 +1,5 @@
 # ruff: noqa: E501
-"""AI 질의응답 · 상황 정정 읽기 · 쓰기(DB 설계 2.5: qa_messages · situation_corrections)."""
+"""AI 질의응답 · 상황 정정 읽기 · 쓰기(qa_messages · situation_corrections)."""
 
 from typing import Any
 
@@ -39,7 +39,7 @@ def add_qa(
 def list_qa(
     session: Session, incident_id: int, *, before_id: int | None, limit: int
 ) -> list[QaMessage]:
-    """id 내림차순, limit + 1개(명세 AI-02)."""
+    """id 내림차순, limit + 1개."""
     q = (
         select(QaMessage)
         .where(QaMessage.incident_id == incident_id)
@@ -70,7 +70,7 @@ def add_correction(
 def list_corrections(
     session: Session, incident_id: int, *, before_id: int | None, limit: int
 ) -> list[SituationCorrection]:
-    """id 내림차순, limit + 1개(명세 COR-02)."""
+    """id 내림차순, limit + 1개."""
     q = (
         select(SituationCorrection)
         .where(SituationCorrection.incident_id == incident_id)

@@ -1,4 +1,4 @@
-"""AUTH-01 로그인 · AUTH-02 내 계정 · AUTH-03 로그아웃 기록."""
+"""로그인 · 내 계정 · 로그아웃 기록."""
 
 from fastapi import APIRouter, Request, Response
 
@@ -16,7 +16,7 @@ BAD_LOGIN = "아이디 또는 비밀번호가 올바르지 않습니다."
 
 @router.post("/login", response_model=Envelope[AuthToken])
 def login(body: LoginIn, request: Request, db: Db):
-    """AUTH-01. 잠금 · 회수를 먼저 보고, 비밀번호 · 역할이 틀리면 실패 횟수 +1(5회면 잠금)."""
+    """잠금 · 회수를 먼저 보고, 비밀번호 · 역할이 틀리면 실패 횟수 +1(5회면 잠금)."""
     user = users.by_login_id(db, body.login_id)
     if user is None:
         raise ApiError(401, "INVALID_CREDENTIALS", BAD_LOGIN)
@@ -43,13 +43,13 @@ def login(body: LoginIn, request: Request, db: Db):
 
 @router.get("/me", response_model=Envelope[UserOut])
 def me(request: Request, user: AnyUser):
-    """AUTH-02."""
+    """내 계정."""
     return ok(request, UserOut.of(user))
 
 
 @router.post("/logout", status_code=204)
 def logout(user: AnyUser, db: Db):
-    """AUTH-03. 기록만 남긴다. 토큰은 프론트가 지운다."""
+    """기록만 남긴다. 토큰은 프론트가 지운다."""
     event_logs.add(db, "LOGOUT", user_id=user.id)
     db.commit()
     return Response(status_code=204)

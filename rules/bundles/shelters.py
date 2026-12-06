@@ -1,4 +1,4 @@
-"""`shelters` 묶음: 대피할 마을마다 갈 수 있는 대피소 후보(R-09 ~ R-12, J8)."""
+"""`shelters` 묶음: 대피할 마을마다 갈 수 있는 대피소 후보."""
 
 from typing import Any
 
@@ -62,7 +62,7 @@ def origin(ctx: Context, reached: Reached) -> tuple[Point, dict[str, Any]]:
 
 
 def safety(p: int | None) -> str:
-    """J8 대피소 안전(대피소 점의 구간): P0 ~ P5 → excluded · P6 ~ P8 → exception · 밖 → safe."""
+    """대피소 안전(대피소 점의 구간): P0 ~ P5 → excluded · P6 ~ P8 → exception · 밖 → safe."""
     if p is None:
         return "safe"
     return "excluded" if p <= 5 else "exception"
@@ -79,8 +79,8 @@ UNIT_REASON = {
 def judge(ctx: Context, s: Place) -> dict[str, Any]:
     """대피소 하나의 안전 판정: 건물 자리 P와 든 대피 단위 P 중 나쁜 쪽.
 
-    1. 건물 자리가 처음 닿는 P → J8
-    2. 대피소가 든 리가 대피 대상이면 든 대피 단위(가장 가까운 행정리 · 리)의 P → J8
+    1. 건물 자리가 처음 닿는 P로 안전 판정
+    2. 대피소가 든 리가 대피 대상이면 든 대피 단위(가장 가까운 행정리 · 리)의 P로 안전 판정
     3. 더 나쁜 판정과 그 이유를 남긴다. 같으면 건물 자리 이유
     """
     own = safety(first_p(s.geom, ctx.inputs.ranges))  # 1
@@ -126,7 +126,7 @@ def _pick(ctx: Context, at: Point, tier: str, judged: dict[int, dict]) -> tuple[
 def shelters_bundle(ctx: Context) -> dict[str, Any]:
     """`shelters`: P8 안 마을(이미 닿음 · 위험구역 · 잠재 위험구역)마다 대피소 후보.
 
-    1. 대피소마다 안전 판정: 건물 자리 P와 든 대피 단위 P 중 나쁜 쪽(J8)
+    1. 대피소마다 안전 판정: 건물 자리 P와 든 대피 단위 P 중 나쁜 쪽
     2. 마을마다 거리 재는 점을 정한다(먼저 닿는 행정리 회관 → 주택 밀집 지점)
     3. 마을 시설(경로당) · 거점 시설(학교 · 체육관 등)에서 각각 후보를 고른다. 리 · 읍면 · 시군
        경계로 자르지 않는다(p.76 상호 대피소 사용)

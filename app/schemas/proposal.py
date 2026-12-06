@@ -1,5 +1,5 @@
-"""제안서 조회 DTO: PROP-01 버전 목록 · PROP-02/03 제안서 · PROP-04 직전 버전 비교
-(06 제안서 조회 API). 값은 영문 코드(명세 3.2 · 다른 API와 같음) — 화면 글자는 프론트가."""
+"""제안서 조회 DTO: 버전 목록 · 제안서 · 직전 버전 비교.
+값은 영문 코드(다른 API와 같음) — 화면 글자는 프론트가."""
 
 from typing import Any, Literal
 
@@ -15,7 +15,7 @@ StateCode = Literal["GENERATED", "PARTIAL", "FAILED", "REUSED", "NOT_TRIGGERED"]
 
 
 class ProposalVersionOut(BaseModel):
-    """PROP-01 한 줄(버전 하나)."""
+    """버전 목록 한 줄(버전 하나)."""
 
     id: Id
     version: str  # 「v1.2」
@@ -34,12 +34,12 @@ class EvidenceOut(BaseModel):
     section: str | None
     page: int | None
     origin: str | None  # 판정 근거 · 검색
-    text: str | None  # 원문 전체(EVD-01 대신)
+    text: str | None  # 원문 전체
 
 
 class SectionOut(BaseModel):
     title: str
-    # paragraph · list · table(rows = 열 순서 배열) · note · failed — 06 PROP-02 블록 표
+    # paragraph · list · table(rows = 열 순서 배열) · note · failed
     # 소제목 형식: fact · reason(핵심 판단 근거) · basis(판단 근거) · detail(자세히 보기)
     blocks: list[dict[str, Any]]
     kind: str | None = None  # 소제목 형식: facts(현황) · part(소제목) · notes(누락된 정보)
@@ -60,7 +60,7 @@ class ProposalItemOut(BaseModel):
 
 
 class ProposalOut(BaseModel):
-    """PROP-02 최신 · PROP-03 특정 버전(같은 모양). items는 늘 12칸, S1 → E6."""
+    """최신 · 특정 버전 제안서(같은 모양). items는 늘 12칸, S1 → E6."""
 
     id: Id
     version: str
@@ -113,7 +113,7 @@ class DiffCounts(BaseModel):
 
 
 class ProposalDiffOut(BaseModel):
-    """PROP-04. 첫 버전이면 previous_version · cause · counts null, items 빈 목록."""
+    """첫 버전이면 previous_version · cause · counts null, items 빈 목록."""
 
     version: str
     previous_version: str | None

@@ -2,7 +2,7 @@
 
 작성기는 이 약속만 지키면 갈아 끼울 수 있다.
 작성기는 DB를 모른다 — 저장은 services가 한다.
-항목 결과는 에이전트(agent/generate.py)가 내놓는 모양 그대로다(DB 설계 2.4 proposal_items).
+항목 결과는 에이전트(agent/generate.py)가 내놓는 모양 그대로다.
 """
 
 from typing import Any, Protocol

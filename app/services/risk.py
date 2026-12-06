@@ -30,7 +30,7 @@ from risk.weather import HOURS, RAIN_HOURS, dead_fuel_moisture
 log = logging.getLogger(__name__)
 
 # risk-3 = 변수 22개(지형 3개 뺌) · risk-2 = √(H × X) 25개
-# risk-1 = 명세 7.6 23개 가중평균
+# risk-1 = 23개 가중평균
 METHOD_VERSION = "risk-3"
 P5 = 5
 
@@ -66,7 +66,7 @@ AXES = ("terrain", "fuel", "weather", "infrastructure", "scale", "exposure")
 HAZARD_AXES = ("terrain", "fuel", "weather", "scale")  # H(위해)
 EXPOSURE_AXES = ("infrastructure", "exposure")  # X(노출)
 
-# 명세 코드 → risk/ 변수 키(risk.criteria)
+# 응답 코드 → risk/ 변수 키(risk.criteria)
 KEY_OF = {
     "slope_up": "slope",
     "aspect": "aspect",
@@ -275,7 +275,7 @@ def build_inputs(session: Session, prediction: Prediction) -> tuple[calc.RiskInp
     return inputs, grid_reason
 
 
-# 결과 → 명세 모양
+# 결과 → 응답 모양
 def _missing_reason(key: str, grid_reason: str | None) -> str:
     if key in STATIC_KEYS:
         return grid_reason or OUT_OF_GRID
@@ -411,7 +411,7 @@ def unavailable_reasons(grades: list[FactorGrade]) -> list[str]:
 
 
 def compute_risk(session: Session, prediction: Prediction) -> dict[str, Any]:
-    """RISK-01 응답 모양(명세 Risk). 등급 구간(grade)은 아직 정하지 않아 null."""
+    """위험도 응답 모양. 등급 구간(grade)은 아직 정하지 않아 null."""
     grades = grade_factors(session, prediction)
     return {
         "prediction_id": prediction.id,

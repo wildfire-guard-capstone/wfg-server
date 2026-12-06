@@ -39,7 +39,7 @@ def lost_values(
 
 
 def input_key(msgs: list[dict[str, str]]) -> str:
-    """보낸 메시지(지시문 + 입력) 전문의 해시. 같으면 직전 회차 제안을 다시 쓴다."""
+    """보낸 메시지(지시문 + 입력) 전문의 해시. 같으면 직전 제안서의 제안을 다시 쓴다."""
     raw = json.dumps(msgs, ensure_ascii=False, sort_keys=True)
     return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:16]
 
@@ -529,7 +529,7 @@ class Agent:
     def run(
         self, common: dict, items: list[dict], prev: dict[str, dict] | None = None
     ) -> tuple[list, list]:
-        """항목 순서대로 결과와 기록. prev = 직전 회차의 {항목 id: {input_key, proposals, state, item, version}}.
+        """항목 순서대로 결과와 기록. prev = 직전 제안서의 {항목 id: {input_key, proposals, state, item, version}}.
         판단 계산 값(calc.py)은 항목끼리 걸치므로(E5가 E4 대피소를 씀) 여기서 미리 만든다(C3만 씀)."""
         prev = prev or {}
         by_id = {it["id"]: it for it in items}

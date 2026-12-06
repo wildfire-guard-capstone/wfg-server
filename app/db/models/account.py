@@ -1,4 +1,4 @@
-"""계정 묶음 — 사용자와 이벤트 로그 (DB 설계 2.1)."""
+"""계정 묶음 — 사용자와 이벤트 로그."""
 
 from datetime import datetime
 from typing import Any

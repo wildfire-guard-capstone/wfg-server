@@ -48,7 +48,7 @@ class Predictor(Protocol):
 def fixed_weather(
     base_at: datetime, wind_ms: float, wind_deg: float, source: str, **extra: float
 ) -> dict[str, Any]:
-    """시간마다 같은 값인 기상. base_at을 내림한 정시부터 8시간 뒤까지 9개(DB 설계 2.3)."""
+    """시간마다 같은 값인 기상. base_at을 내림한 정시부터 8시간 뒤까지 9개."""
     start = base_at.replace(minute=0, second=0, microsecond=0)
     hours = [
         {

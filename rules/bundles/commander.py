@@ -1,4 +1,4 @@
-"""`commander` 묶음: 읽는 사람 · 지금 · 곧 지휘권자와 이유(J6)."""
+"""`commander` 묶음: 읽는 사람 · 지금 · 곧 지휘권자와 이유."""
 
 from typing import Any
 

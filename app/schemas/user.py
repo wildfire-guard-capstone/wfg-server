@@ -1,4 +1,4 @@
-"""계정 DTO: User · AdminUser · AuthToken(명세 4절)."""
+"""계정 DTO: User · AdminUser · AuthToken."""
 
 from typing import Literal
 
@@ -74,7 +74,7 @@ class UserCreated(BaseModel):
 
 
 class UserUpdateIn(In):
-    """USR-03. 보낸 것만 바꾼다(1개 이상). admin_area_id만 null을 받는다(전산 관리자)."""
+    """보낸 것만 바꾼다(1개 이상). admin_area_id만 null을 받는다(전산 관리자)."""
 
     name: str | None = Field(None, min_length=1, max_length=50)
     organization: str | None = Field(None, min_length=1, max_length=100)

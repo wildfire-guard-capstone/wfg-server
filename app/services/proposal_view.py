@@ -1,7 +1,7 @@
-"""PROP-01 ~ 04: 저장된 제안서(proposals · proposal_items)를 응답 모양으로(06 제안서 조회 API).
+"""제안서 조회: 저장된 제안서(proposals · proposal_items)를 응답 모양으로.
 
 - 한 번 만든 버전은 바뀌지 않는다 → 「변경」은 그 버전의 바로 앞 버전과 비교한 값이라 고정
-- 값은 영문 코드(단계 · 계기 · 진화/대피 · 구분 · 상태) — 명세 3.2 · 다른 API와 같음.
+- 값은 영문 코드(단계 · 계기 · 진화/대피 · 구분 · 상태) — 다른 API와 같음.
   보여 주는 글(판정 한 줄 · 제안 문장 · 이름 · 표 열 이름)만 한글
 - 저장하는 칸은 늘지 않는다 — 다 읽을 때 계산
 """
@@ -32,7 +32,7 @@ from app.services.proposal_compare import (
 STATE_CODE = {"ok": "GENERATED", "partial": "PARTIAL", "failed": "FAILED", "reused": "REUSED"}
 NOT_TRIGGERED = "NOT_TRIGGERED"  # 해당 없음
 AXIS_CODE = {"S": ItemAxis.SUPPRESSION.name, "E": ItemAxis.EVACUATION.name}
-# PROP-02 「변경」 태그: LLM 표현만 바뀐 항목은 SAME
+# 「변경」 태그: LLM 표현만 바뀐 항목은 SAME
 CHANGE_TYPE = {"CHANGED": "CHANGED", "NEW": "NEW", "WORDING_ONLY": "SAME", "SAME": "SAME"}
 HIDDEN = ("quote_ok", "action", "writer")  # 문단의 내부 검사값 · 엔진 자리 번호
 
@@ -41,7 +41,7 @@ def version_of(p: Proposal) -> str:
     return f"v{p.perimeter_version}.{p.seq}"
 
 
-# --- PROP-01 ---
+# --- 버전 목록 ---
 
 
 def category_counts(items: Sequence[ProposalItem]) -> dict[str, int]:
@@ -73,7 +73,7 @@ def version_rows(session: Session, rows: Sequence[Proposal], limit: int) -> list
     return out
 
 
-# --- PROP-02 · 03 ---
+# --- 제안서(최신 · 특정 버전) ---
 
 
 def _block(b: dict[str, Any]) -> dict[str, Any]:
@@ -155,7 +155,7 @@ def _item_out(
 
 
 def proposal_out(session: Session, p: Proposal) -> dict[str, Any]:
-    """제안서 하나 → 머리 + 늘 12칸 항목(S1 → E6). PROP-02 · 03이 같이 쓴다."""
+    """제안서 하나 → 머리 + 늘 12칸 항목(S1 → E6). 최신 · 특정 버전 조회가 같이 쓴다."""
     before = previous_proposal(session, p)
     items = items_by_proposal(session, [p.id] + ([before.id] if before else []))
     mine = {i.item_code: i for i in items[p.id]}
@@ -173,7 +173,7 @@ def proposal_out(session: Session, p: Proposal) -> dict[str, Any]:
     }
 
 
-# --- PROP-04 ---
+# --- 버전 비교 ---
 
 
 def _hhmm(session: Session, p: Proposal) -> str:

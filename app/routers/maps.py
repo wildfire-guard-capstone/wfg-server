@@ -1,5 +1,5 @@
-"""MAP-01 지도 레이어 목록 · MAP-02 레이어 도형(범위 안, 페이지) · MAP-03 지도 대상 상세 ·
-MAP-04 행정구역 검색."""
+"""지도 레이어 목록 · 레이어 도형(범위 안, 페이지) · 지도 대상 상세 ·
+행정구역 검색."""
 
 from typing import Annotated, Any, Literal
 
@@ -17,7 +17,7 @@ from app.routers.resources import base_out
 from app.schemas.map import LayerOut
 
 router = APIRouter(prefix="/map", tags=["지도"])
-areas_router = APIRouter(tags=["지도"])  # MAP-04는 /map 아래가 아니다(/admin-areas)
+areas_router = APIRouter(tags=["지도"])  # 행정구역 검색은 /map 아래가 아니다(/admin-areas)
 ENTITY_TYPES = (
     "village",
     "admin_village",
@@ -48,7 +48,7 @@ def _bad_bbox(reason: str) -> ApiError:
 
 @router.get("/layers", response_model=Envelope[list[LayerOut]])
 def list_layers(request: Request, user: Viewer, db: Db):
-    """MAP-01. available = DB에 실제로 들어 있나."""
+    """available = DB에 실제로 들어 있나."""
     return ok(request, [LayerOut.of(layer, available(db, layer)) for layer in LAYERS.values()])
 
 
@@ -62,7 +62,7 @@ def layer_features(
     cursor: str | None = None,
     limit: int = MAP_LIMIT,
 ):
-    """MAP-02. FeatureCollection + next_cursor · has_more. has_more가 거짓일 때까지 모은다."""
+    """FeatureCollection + next_cursor · has_more. has_more가 거짓일 때까지 모은다."""
     layer = LAYERS.get(layer_id)
     if layer is None:
         raise ApiError(422, "UNKNOWN_LAYER", f"없는 레이어입니다: {layer_id}")
@@ -89,9 +89,9 @@ def entity_detail(
     user: Viewer,
     db: Db,
 ):
-    """MAP-03. 지도에서 고른 대상 하나: 마을 · 시설 · 지도 요소 · 기지 · 행정구역.
+    """지도에서 고른 대상 하나: 마을 · 시설 · 지도 요소 · 기지 · 행정구역.
 
-    기지는 통합지휘권자 · 열람자만(기지 목록 BASE-01과 같은 범위).
+    기지는 통합지휘권자 · 열람자만(기지 목록과 같은 범위).
     산불 문맥이 없어 기지의 거리 · 관할 구분은 null이다."""
     if entity_type not in ENTITY_TYPES:
         raise ApiError(
@@ -123,7 +123,7 @@ def search_admin_areas(
     cursor: str | None = None,
     limit: int = LIMIT,
 ):
-    """MAP-04. id 순. 법정동코드는 문자열 그대로.
+    """id 순. 법정동코드는 문자열 그대로.
 
     관할 계정은 자기 시군구 · 그 위 시도 · 그 아래 읍면동만, 전산 관리자는 전국
     (계정 · 기지의 관할을 고를 때 쓴다)."""
